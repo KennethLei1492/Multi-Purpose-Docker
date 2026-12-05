@@ -1,0 +1,51 @@
+# Shared by every target (installed in the `base` stage).
+# Loose lower bounds on purpose: the image is rebuilt before each event and the
+# resolved set is recorded by CI (`pip freeze` artifact per target).
+
+# --- LLM SDKs and agent tooling -------------------------------------------------
+anthropic>=1.0            # also required by prebuilt-ai-technique-models
+openai
+google-genai
+litellm                   # one interface to many model providers ("choose your own LLM")
+mcp                       # Model Context Protocol SDK
+pydantic>=2.5
+httpx
+tenacity
+python-dotenv
+rich
+typer
+
+# --- Notebooks -------------------------------------------------------------------
+jupyterlab>=4
+ipykernel
+ipywidgets
+
+# --- Data ------------------------------------------------------------------------
+numpy
+pandas
+polars
+pyarrow
+duckdb
+matplotlib
+seaborn
+plotly
+
+# --- Web, demos, storage ------------------------------------------------------------
+fastapi
+uvicorn[standard]
+streamlit
+gradio
+sqlalchemy>=2
+psycopg[binary]
+redis>=5
+requests
+
+# --- Retrieval baseline used by the AI pipeline ------------------------------------
+rank-bm25>=0.2.2
+
+# --- Quality ------------------------------------------------------------------------
+pytest>=8
+pytest-asyncio>=0.23
+ruff
+mypy
+pre-commit

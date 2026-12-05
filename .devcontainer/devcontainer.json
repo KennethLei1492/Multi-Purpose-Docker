@@ -1,0 +1,27 @@
+{
+  // Open this repo in VS Code -> "Dev Containers: Reopen in Container".
+  // Change "service" to banking | hwsec | hackathon | full.
+  "name": "Multi-Purpose Docker",
+  "dockerComposeFile": ["../docker-compose.yml"],
+  "service": "full",
+  "runServices": ["full"],
+  "workspaceFolder": "/workspace",
+  "overrideCommand": true,
+  "remoteUser": "dev",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-toolsai.jupyter",
+        "charliermarsh.ruff",
+        "dbaeumer.vscode-eslint",
+        "rust-lang.rust-analyzer",
+        "golang.go",
+        "platformio.platformio-ide",
+        "mshr-h.veriloghdl",
+        "chipsalliance.verible",
+        "anthropic.claude-code"
+      ]
+    }
+  }
+}

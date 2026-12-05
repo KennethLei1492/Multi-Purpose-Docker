@@ -1,0 +1,32 @@
+# SymbiYosys job. Two tasks:
+#   clean   -> rtl/secure_reg.v          expected: PASS
+#   trojan  -> rtl/secure_reg_trojan.v   expected: FAIL (P_T2_key_immutable)
+#   cover   -> rtl/secure_reg.v          expected: PASS (cover reached)
+# Run:  sby -f formal/secure_reg.sby clean     (from the template root)
+
+[tasks]
+clean
+trojan
+cover
+
+[options]
+clean:  mode prove
+trojan: mode prove
+cover:  mode cover
+depth 12
+
+[engines]
+smtbmc yices
+
+[script]
+clean:  read -formal secure_reg.v
+cover:  read -formal secure_reg.v
+trojan: read -formal secure_reg_trojan.v
+read -formal secure_reg_fv.sv
+prep -top secure_reg_fv
+
+[files]
+clean:  ../rtl/secure_reg.v
+cover:  ../rtl/secure_reg.v
+trojan: ../rtl/secure_reg_trojan.v
+secure_reg_fv.sv

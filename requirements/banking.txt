@@ -1,0 +1,39 @@
+# The AI Banking Hackathon — payments, risk, compliance, customer service.
+# Judged on functionality, UX, innovation, benefit, and security/ethics/compliance.
+
+# --- Risk, fraud and credit modelling ----------------------------------------------
+scikit-learn
+xgboost
+lightgbm
+imbalanced-learn
+statsmodels
+shap                      # model explanations for regulators / judges
+
+# --- AML and transaction networks -----------------------------------------------------
+networkx
+
+# --- Ethics, privacy, data contracts ---------------------------------------------------
+fairlearn                 # bias / fairness metrics
+presidio-analyzer         # PII detection
+presidio-anonymizer       # PII redaction
+spacy>=3.8,<3.9
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+pandera                   # dataframe schema validation
+
+# --- Synthetic test data ----------------------------------------------------------------
+faker
+mimesis
+
+# --- Regulatory / policy document Q&A (with prebuilt-ai Pipeline RAG) ----------------
+chromadb
+faiss-cpu
+sentence-transformers
+pypdf
+pdfplumber
+openpyxl
+
+# --- Payments and open banking ------------------------------------------------------------
+stripe
+plaid-python
+xmlschema                 # ISO 20022 (pain/pacs/camt) schema validation
+lxml

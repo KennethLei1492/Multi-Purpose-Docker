@@ -1,0 +1,14 @@
+# GhostGate agent container (Tracks 2 and 3 submit an autonomous agent container).
+# Built FROM the hwsec target so the agent sees the same toolchain it was
+# developed against. Re-align the ENTRYPOINT with the official harness
+# interface once it is published (practice package, 2027-01-08).
+#
+#   docker build -f Dockerfile.agent -t ghostgate-agent .
+#   docker run --rm -v "$PWD:/agent" ghostgate-agent \
+#       --design rtl/secure_reg.v --threat-model agent/threat_model.json --offline
+ARG BASE=ghcr.io/kennethlei1492/multi-purpose-docker:hwsec
+FROM ${BASE}
+COPY --chown=dev:dev . /agent
+WORKDIR /agent
+ENV MPD_QUIET=1
+ENTRYPOINT ["/usr/bin/tini", "--", "python", "/agent/agent/assurance_agent.py"]

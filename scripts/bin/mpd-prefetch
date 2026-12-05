@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# mpd-prefetch — download things that are normally fetched on first use, so a
+# live build (Hanoi finals, 36 h at PennApps, GhostGate final) works offline.
+# Run once while you still have good internet; caches persist on the
+# `mpd-home` volume when you use docker compose.
+set -uo pipefail
+
+step() { printf '\n\033[1;36m[prefetch]\033[0m %s\n' "$*"; }
+
+if command -v pio >/dev/null 2>&1; then
+  step "PlatformIO: espressif32 + atmelavr platforms"
+  pio pkg install -g -p espressif32 -p atmelavr || true
+fi
+
+if command -v arduino-cli >/dev/null 2>&1; then
+  step "arduino-cli: AVR + ESP32 cores"
+  arduino-cli config init --overwrite >/dev/null 2>&1 || true
+  arduino-cli config add board_manager.additional_urls \
+    https://espressif.github.io/arduino-esp32/package_esp32_index.json || true
+  arduino-cli core update-index && arduino-cli core install arduino:avr esp32:esp32 || true
+fi
+
+if python -c "import sentence_transformers" 2>/dev/null; then
+  step "sentence-transformers: all-MiniLM-L6-v2"
+  python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')" || true
+fi
+
+if python -c "import ultralytics" 2>/dev/null; then
+  step "ultralytics: yolo11n weights"
+  python -c "from ultralytics import YOLO; YOLO('yolo11n.pt')" || true
+fi
+
+if [ -n "${OLLAMA_HOST:-}" ]; then
+  step "ollama sidecar: ${OLLAMA_PREFETCH_MODEL:-llama3.2:3b}"
+  curl -fsS "${OLLAMA_HOST}/api/pull" -d "{\"name\":\"${OLLAMA_PREFETCH_MODEL:-llama3.2:3b}\"}" >/dev/null || true
+fi
+
+step "done"

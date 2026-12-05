@@ -1,0 +1,4 @@
+# Installed from TORCH_INDEX_URL (CPU wheels by default; set the build arg to
+# https://download.pytorch.org/whl/cu128 for a CUDA build on an nvidia/cuda base).
+torch
+torchvision

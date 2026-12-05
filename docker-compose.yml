@@ -1,0 +1,119 @@
+# Multi-Purpose Docker — one service per competition target, sidecars by profile.
+#
+#   docker compose --profile banking up        # AI Banking Hackathon  (+ postgres, redis)
+#   docker compose --profile hwsec   up        # GhostGate @ HOST 2027 (+ openroad on demand)
+#   docker compose --profile hack    up        # PennApps              (+ postgres, redis)
+#   docker compose --profile hack --profile edge-ai up   # + local LLMs via Ollama
+#   docker compose --profile full    up        # everything
+#
+# Shell instead of the browser workspace:
+#   docker compose --profile hwsec run --rm hwsec bash
+#
+# Ports bind to 127.0.0.1 only (ADR-003). Run one workspace profile at a time,
+# they share host ports.
+
+name: mpd
+
+x-workspace: &workspace
+  image: ghcr.io/kennethlei1492/multi-purpose-docker:base
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    WORKSPACE_TOKEN: ${WORKSPACE_TOKEN:-}
+  volumes:
+    - ./workspace:/workspace
+    - mpd-home:/home/dev
+  ports:
+    - "127.0.0.1:8888:8888"   # JupyterLab
+    - "127.0.0.1:8443:8443"   # code-server (VS Code in the browser)
+    - "127.0.0.1:8000:8000"   # FastAPI / backends
+    - "127.0.0.1:8501:8501"   # Streamlit
+    - "127.0.0.1:7860:7860"   # Gradio
+    - "127.0.0.1:5173:5173"   # Vite
+    - "127.0.0.1:3000:3000"   # Next.js / Node
+  command: ["mpd-workspace"]
+  stdin_open: true
+  tty: true
+  init: false                 # tini is already the entrypoint
+
+services:
+  banking:
+    <<: *workspace
+    image: ghcr.io/kennethlei1492/multi-purpose-docker:banking
+    build: { context: ., target: banking }
+    profiles: ["banking"]
+    environment:
+      WORKSPACE_TOKEN: ${WORKSPACE_TOKEN:-}
+      DATABASE_URL: postgresql://mpd:${POSTGRES_PASSWORD:-mpd-local-only}@postgres:5432/mpd
+      REDIS_URL: redis://redis:6379/0
+    depends_on: [postgres, redis]
+
+  hwsec:
+    <<: *workspace
+    image: ghcr.io/kennethlei1492/multi-purpose-docker:hwsec
+    build: { context: ., target: hwsec }
+    profiles: ["hwsec"]
+    # GhostGate Track 2 budget is 16 cores / 4 h. To rehearse it, uncomment:
+    # cpus: 16
+
+  hackathon:
+    <<: *workspace
+    image: ghcr.io/kennethlei1492/multi-purpose-docker:hackathon
+    build: { context: ., target: hackathon }
+    profiles: ["hack"]
+    environment:
+      WORKSPACE_TOKEN: ${WORKSPACE_TOKEN:-}
+      DATABASE_URL: postgresql://mpd:${POSTGRES_PASSWORD:-mpd-local-only}@postgres:5432/mpd
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: http://ollama:11434
+    depends_on: [postgres, redis]
+
+  full:
+    <<: *workspace
+    image: ghcr.io/kennethlei1492/multi-purpose-docker:full
+    build: { context: ., target: full }
+    profiles: ["full"]
+    environment:
+      WORKSPACE_TOKEN: ${WORKSPACE_TOKEN:-}
+      DATABASE_URL: postgresql://mpd:${POSTGRES_PASSWORD:-mpd-local-only}@postgres:5432/mpd
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: http://ollama:11434
+    depends_on: [postgres, redis]
+
+  # ---------------------------------------------------------------- sidecars
+  postgres:
+    image: postgres:17
+    profiles: ["banking", "hack", "full"]
+    environment:
+      POSTGRES_USER: mpd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mpd-local-only}
+      POSTGRES_DB: mpd
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["banking", "hack", "full"]
+    ports: ["127.0.0.1:6379:6379"]
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["edge-ai", "full"]
+    volumes: [ollama:/root/.ollama]
+    ports: ["127.0.0.1:11434:11434"]
+
+  # OpenROAD (GhostGate CFP toolchain) as an on-demand sidecar — ADR-002.
+  #   docker compose --profile hwsec run --rm openroad openroad -version
+  openroad:
+    image: openroad/orfs:latest
+    profiles: ["hwsec", "full"]
+    working_dir: /workspace
+    volumes: [./workspace:/workspace]
+    entrypoint: ["bash", "-lc"]
+    command: ["openroad -version && echo 'run: docker compose run --rm openroad \"<cmd>\"'"]
+
+volumes:
+  mpd-home:
+  pgdata:
+  ollama:

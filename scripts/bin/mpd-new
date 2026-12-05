@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# mpd-new <template> [destination]
+# Copy a starter template into the workspace.
+#   banking    FastAPI + Streamlit fraud/compliance starter (AI Banking Hackathon)
+#   ghostgate  RTL + formal + equivalence + cocotb + agent skeleton (GhostGate)
+#   pennapps   Edge-AI + hardware-prototype starter (PennApps)
+set -euo pipefail
+TEMPLATES="${MPD_HOME:-/opt/mpd}/templates"
+
+if [ "$#" -lt 1 ]; then
+  echo "usage: mpd-new <template> [destination]"; echo "templates:"; ls -1 "${TEMPLATES}" | sed 's/^/  /'; exit 2
+fi
+name="$1"; dest="${2:-/workspace/$1}"
+[ -d "${TEMPLATES}/${name}" ] || { echo "no template '${name}'"; exit 2; }
+[ -e "${dest}" ] && { echo "refusing to overwrite ${dest}"; exit 1; }
+cp -r "${TEMPLATES}/${name}" "${dest}"
+echo "created ${dest} — see ${dest}/README.md"

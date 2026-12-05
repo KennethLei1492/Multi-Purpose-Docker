@@ -1,0 +1,8 @@
+{
+  "design": "secure_reg",
+  "clauses": [
+    {"id": "T1", "text": "Once `locked` is set it stays set until reset."},
+    {"id": "T2", "text": "While locked, `key_reg` cannot be modified by any input sequence."},
+    {"id": "T3", "text": "Reset clears both `key_reg` and `locked`."}
+  ]
+}

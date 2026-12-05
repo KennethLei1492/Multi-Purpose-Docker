@@ -1,0 +1,34 @@
+# PennApps XXVII — tracks: Sustainability, Entertainment, Healthcare, Edge AI,
+# Fintech, Education. Deliverables: apps, games, AI tools, hardware prototypes.
+
+# --- Edge AI / ML -------------------------------------------------------------------
+transformers
+accelerate
+sentence-transformers
+onnx
+onnxscript                # torch.onnx.export (dynamo exporter)
+onnxruntime
+ai-edge-litert            # TensorFlow Lite runtime (LiteRT)
+opencv-python
+ultralytics               # YOLO detection / segmentation / pose
+scikit-learn
+chromadb
+faiss-cpu
+
+# --- Hardware prototypes ----------------------------------------------------------------
+platformio
+esptool
+mpremote                  # MicroPython boards
+pyserial
+paho-mqtt
+
+# --- App backends -------------------------------------------------------------------------
+flask
+websockets
+supabase
+firebase-admin
+
+# --- Track helpers ------------------------------------------------------------------------
+fhir.resources            # Healthcare (HL7 FHIR)
+pygame                    # Entertainment / games
+yfinance                  # Fintech market data

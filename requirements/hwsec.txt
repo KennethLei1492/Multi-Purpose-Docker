@@ -1,0 +1,29 @@
+# GhostGate @ IEEE HOST 2027 — agentic hardware-trojan insertion, assurance, remediation.
+# Binary EDA tools (yosys, sby, eqy, mcy, verilator, iverilog, solvers, gtkwave)
+# come from OSS CAD Suite; see docs/adr/ADR-002-hardware-toolchain-sourcing.md.
+
+# --- Simulation / regression ---------------------------------------------------------
+cocotb                    # named in the GhostGate CFP
+cocotb-bus
+cocotbext-axi
+pyuvm
+
+# --- RTL parsing and design-structure analysis for agents ------------------------------
+pyslang                   # full SystemVerilog front end (slang) for Python
+pyverilog
+networkx
+
+# --- Waveforms / failure signatures (Track 3) ---------------------------------------------
+pyvcd
+vcdvcd
+
+# --- EDA flow managers ------------------------------------------------------------------
+edalize
+fusesoc
+
+# --- General hardware hacking: firmware, buses, debug probes -----------------------------
+capstone
+unicorn
+pyelftools
+pyserial
+pyftdi

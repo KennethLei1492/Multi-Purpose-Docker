@@ -1,0 +1,14 @@
+.git
+.github
+.env
+workspace
+docs
+chat-log
+tools
+**/__pycache__
+**/build
+**/sim_build
+templates/banking/data
+templates/banking/models
+*.md
+!templates/**/*.md

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# mpd-workspace — start the browser work environments:
+#   JupyterLab   http://localhost:8888/lab?token=<token>
+#   code-server  http://localhost:8443   (password = <token>)
+# The token comes from WORKSPACE_TOKEN (set it in .env) or is generated.
+set -euo pipefail
+
+TOKEN="${WORKSPACE_TOKEN:-}"
+if [ -z "${TOKEN}" ]; then
+  TOKEN="$(openssl rand -hex 16)"
+  GENERATED=1
+fi
+ROOT="${WORKSPACE_ROOT:-/workspace}"
+mkdir -p "${HOME}/.local/share/code-server" "${HOME}/.config/code-server"
+
+cat <<EOF
+
+  ┌───────────────────────────────────────────────────────────────┐
+  │  Multi-Purpose Docker workspace  (target: ${MPD_TARGET:-base})
+  │  JupyterLab : http://localhost:8888/lab?token=${TOKEN}
+  │  VS Code    : http://localhost:8443   password: ${TOKEN}
+  │  Workspace  : ${ROOT}
+  └───────────────────────────────────────────────────────────────┘
+EOF
+[ -n "${GENERATED:-}" ] && echo "  (token generated for this session — set WORKSPACE_TOKEN in .env to fix it)"
+echo
+
+PASSWORD="${TOKEN}" code-server \
+  --bind-addr 0.0.0.0:8443 \
+  --auth password \
+  --disable-telemetry \
+  --disable-update-check \
+  "${ROOT}" &
+
+jupyter lab \
+  --ip=0.0.0.0 --port=8888 --no-browser \
+  --ServerApp.token="${TOKEN}" \
+  --ServerApp.root_dir="${ROOT}" \
+  --ServerApp.allow_remote_access=True &
+
+# Exit (and let compose restart policy decide) if either service dies.
+wait -n

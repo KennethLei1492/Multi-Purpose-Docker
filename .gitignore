@@ -1,0 +1,17 @@
+.env
+workspace/*
+!workspace/.gitkeep
+__pycache__/
+*.pyc
+.venv/
+build/
+sim_build/
+results.xml
+templates/banking/data/
+templates/banking/models/
+templates/ghostgate/formal/secure_reg_clean/
+templates/ghostgate/formal/secure_reg_trojan/
+templates/ghostgate/formal/secure_reg_cover/
+*.vcd
+*.fst
+node_modules/

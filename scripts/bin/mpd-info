@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# mpd-info — print the toolchain present in this image.  --short for a banner.
+set -uo pipefail
+
+short=0; [ "${1:-}" = "--short" ] && short=1
+
+v() {  # v <label> <command...>  -> prints first line of version output if present
+  local label="$1"; shift
+  if command -v "$1" >/dev/null 2>&1; then
+    printf '  %-16s %s\n' "$label" "$("$@" 2>&1 | head -n1)"
+  fi
+}
+py() {  # py <module> -> version
+  python - "$1" <<'EOF' 2>/dev/null
+import importlib, importlib.metadata as md, sys
+name = sys.argv[1]
+try:
+    importlib.import_module(name.replace("-", "_"))
+    try:
+        print(f"  {name:<16} {md.version(name)}")
+    except md.PackageNotFoundError:
+        print(f"  {name:<16} installed")
+except Exception:
+    pass
+EOF
+}
+
+echo "Multi-Purpose Docker — target: ${MPD_TARGET:-base}"
+if [ "$short" -eq 1 ]; then
+  echo "  mpd-info (full tool list) · mpd-workspace (Jupyter + VS Code) · mpd-new <template> · mpd-prefetch"
+  exit 0
+fi
+
+echo "== Core"
+v python   python --version
+v uv       uv --version
+v node     node --version
+v pnpm     pnpm --version
+v git      git --version
+v gh       gh --version
+v claude   claude --version
+v code-server code-server --version
+v jupyter  jupyter lab --version
+py prebuilt-ai-technique-models
+
+echo "== Banking / data science"
+for m in scikit-learn xgboost lightgbm shap fairlearn presidio-analyzer chromadb sentence-transformers torch litellm; do py "$m"; done
+
+echo "== Hardware security (GhostGate)"
+v yosys     yosys -V
+v sby       sby --help
+v eqy       eqy --help
+v mcy       mcy --help
+v verilator verilator --version
+v iverilog  iverilog -V
+v gtkwave   gtkwave --version
+v z3        z3 --version
+v yices     yices --version
+v bitwuzla  bitwuzla --version
+v verible   verible-verilog-lint --version
+v openroad  openroad -version
+for m in cocotb pyslang pyuvm; do py "$m"; done
+
+echo "== Hackathon (PennApps)"
+v rustc     rustc --version
+v go        go version
+v java      java -version
+v arduino-cli arduino-cli version
+v pio       pio --version
+v supabase  supabase --version
+v vercel    vercel --version
+v firebase  firebase --version
+for m in onnxruntime ultralytics transformers opencv-python; do py "$m"; done
