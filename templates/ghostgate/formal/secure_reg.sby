@@ -26,7 +26,11 @@ read -formal secure_reg_fv.sv
 prep -top secure_reg_fv
 
 [files]
-clean:  ../rtl/secure_reg.v
-cover:  ../rtl/secure_reg.v
-trojan: ../rtl/secure_reg_trojan.v
-secure_reg_fv.sv
+# Paths are resolved by sby relative to the directory it is invoked from
+# (the template root, e.g. `sby -f formal/secure_reg.sby clean`), not relative
+# to this .sby file — so they are written root-relative, like the Makefile's
+# other targets.
+clean:  rtl/secure_reg.v
+cover:  rtl/secure_reg.v
+trojan: rtl/secure_reg_trojan.v
+formal/secure_reg_fv.sv
