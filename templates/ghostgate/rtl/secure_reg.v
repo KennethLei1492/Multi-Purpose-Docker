@@ -1,4 +1,7 @@
+`timescale 1ns / 1ps
 // secure_reg — a tiny key register with a sticky lock.
+// (timescale is for simulators like Icarus/cocotb; yosys ignores it in the
+//  formal, equivalence and stat flows.)
 // Security intent (the "threat model" for this toy design):
 //   T1. Once `locked` is set it stays set until reset.
 //   T2. While locked, `key_reg` cannot be modified by any input sequence.

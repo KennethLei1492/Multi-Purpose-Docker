@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // secure_reg (TROJAN VARIANT) — for practising detection only.
 // Trigger: two consecutive writes of 8'hDE then 8'hAD while locked.
 // Payload: the second write bypasses the lock and overwrites the key.
