@@ -33,6 +33,12 @@ def main() -> int:
         test_dir=ROOT / "tests",
         build_dir=ROOT / "build" / f"sim_{sim}",
     )
+    # A missing results file means the simulator never started (e.g. a VPI/GPI
+    # load error) — report that clearly instead of a bare FileNotFoundError.
+    if not results or not Path(results).exists():
+        print(f"no results file produced ({results}); the simulator failed to "
+              "start — see the gpi/VPI errors above", file=sys.stderr)
+        return 1
     # Fail the process if any testcase failed (runner behaviour differs by version).
     tree = ET.parse(results)
     cases = tree.findall(".//testcase")

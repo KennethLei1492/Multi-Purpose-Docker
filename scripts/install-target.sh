@@ -49,7 +49,12 @@ for target in "$@"; do
     hwsec)
       # graphviz: `yosys show`; klayout: GDS/netlist viewing; binwalk/libusb:
       # firmware + board-level hardware hacking; x11 libs for GTKWave via WSLg/X11.
-      apt_pkgs+=(graphviz klayout binwalk libusb-1.0-0 libftdi1-2 \
+      # iverilog from the distro (not OSS CAD Suite): /usr/bin precedes
+      # /opt/oss-cad-suite/bin on PATH, so cocotb drives a simulator built
+      # against the system libs, avoiding the bundled-libexpat symbol clash
+      # when its VPI dlopens the system libpython.
+      apt_pkgs+=(iverilog \
+                 graphviz klayout binwalk libusb-1.0-0 libftdi1-2 \
                  libgtk-3-0 libcanberra-gtk3-module xauth x11-apps)
       req_files+=("${REQ}/hwsec.txt")
       [ -n "${OPENROAD_DEB_URL}" ] && want_openroad=1

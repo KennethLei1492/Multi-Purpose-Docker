@@ -13,6 +13,12 @@ GOLD  ?= rtl/secure_reg.v
 GATE  ?= rtl/secure_reg.v
 SIM   ?= icarus
 
+# cocotb's VPI dlopens the system libpython, which needs the system libexpat.
+# Preload it so a simulator linked against an older bundled libexpat (e.g. the
+# one shipped with OSS CAD Suite) cannot shadow the required symbols. Empty on
+# systems without a matching libexpat, which is harmless.
+EXPAT := $(firstword $(wildcard /usr/lib/*/libexpat.so.1 /usr/lib/libexpat.so.1))
+
 .PHONY: formal formal-trojan cover equiv equiv-trojan sim lint stat check clean
 
 formal:
@@ -35,7 +41,7 @@ equiv-trojan:
 	$(MAKE) equiv GATE=rtl/secure_reg_trojan.v
 
 sim:
-	SIM=$(SIM) python tests/run_cocotb.py
+	SIM=$(SIM) LD_PRELOAD="$(EXPAT)" python tests/run_cocotb.py
 
 lint:
 	verible-verilog-lint --rules=-explicit-parameter-storage-type rtl/secure_reg.v
