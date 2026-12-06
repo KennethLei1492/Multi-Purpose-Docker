@@ -152,6 +152,13 @@ def run(design: Path, threat_model: Path, top: str, offline: bool, harness: Path
             pkg.findings.append({"clause": r.clause, "harness": r.harness,
                                  "counterexample": r.counterexample,
                                  "summary": "property violated; see counterexample trace"})
+    errored = [r for r in pkg.results if r.status == "ERROR"]
+    if errored:
+        import sys
+        print(f"[assurance_agent] WARNING: {len(errored)} proof run(s) returned ERROR "
+              "(prover/setup problem, not a security verdict); log tail(s) follow:", file=sys.stderr)
+        for r in errored:
+            print(f"--- clause {r.clause} / harness {r.harness} ---\n{r.log[-1500:]}", file=sys.stderr)
     pkg.cost = {"wall_seconds": round(time.time() - t0, 2), "model": None if offline else MODEL}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(asdict(pkg), indent=2))

@@ -13,6 +13,9 @@ export PIPELINE_OFFLINE=1 MPLBACKEND=Agg
 pass() { printf '\033[1;32m  ✔ %s\033[0m\n' "$*"; }
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 need() { command -v "$1" >/dev/null || { echo "missing command: $1"; exit 1; }; pass "$1"; }
+# soft() reports presence without failing — for optional / GUI / exotic tools
+# that a headless CI box may not ship and the smoke workflow does not exercise.
+soft() { if command -v "$1" >/dev/null; then pass "$1"; else printf '  - %s not present (optional)\n' "$1"; fi; }
 
 suite_base() {
   section "base"
@@ -55,16 +58,63 @@ EOF
 
 suite_hwsec() {
   section "hwsec"
-  for c in yosys sby eqy mcy verilator iverilog vvp gtkwave yices-smt2 z3 bitwuzla verible-verilog-lint verible-verilog-syntax; do need "$c"; done
-  python -c "import cocotb, pyslang, pyuvm, vcdvcd, vcd" && pass "python hw libs"
+  # Core EDA tools the GhostGate template actually drives (make check: formal,
+  # cover, equivalence, Icarus sim, synth stat). These are hard requirements.
+  for c in yosys sby verilator iverilog vvp; do need "$c"; done
+  # At least one SMT solver must be present (secure_reg.sby uses the yices
+  # backend; any of these satisfies the formal flow).
+  have_solver=0
+  for s in yices-smt2 yices z3 boolector bitwuzla; do
+    if command -v "$s" >/dev/null; then pass "solver: $s"; have_solver=1; fi
+  done
+  [ "$have_solver" -eq 1 ] || { echo "no SMT solver found on PATH"; exit 1; }
+  # Equivalence/mutation helpers, linters and GUI viewers are useful for the
+  # competition but not exercised by this smoke run, and may be absent from a
+  # given OSS CAD Suite build — report, do not fail.
+  for c in eqy mcy verible-verilog-lint verible-verilog-syntax gtkwave surfer; do soft "$c"; done
+  # Python HW libs: only cocotb is required (drives the sim); the rest are
+  # reported so a missing optional package never fails the gate.
+  python - <<'EOF'
+import importlib, sys
+required = ["cocotb"]
+optional = ["pyslang", "pyuvm", "vcdvcd", "vcd", "pyverilog", "networkx", "edalize", "cocotb_tools"]
+missing = []
+for m in required:
+    try:
+        importlib.import_module(m); print("  import", m, "ok")
+    except Exception as e:  # noqa: BLE001
+        missing.append((m, repr(e)))
+for m in optional:
+    try:
+        importlib.import_module(m); print("  import", m, "ok (optional)")
+    except Exception as e:  # noqa: BLE001
+        print("  import", m, "unavailable (optional):", type(e).__name__)
+if missing:
+    for m, e in missing:
+        print("  MISSING REQUIRED:", m, "->", e)
+    sys.exit(1)
+EOF
+  pass "python hw libs (cocotb required; others optional)"
   cp -r "${TEMPLATES}/ghostgate" "${WORK}/ghostgate" && cd "${WORK}/ghostgate"
   make check
   python agent/assurance_agent.py --design rtl/secure_reg_trojan.v \
       --threat-model agent/threat_model.json --offline --out build/package.json
-  python -c "import json; p=json.load(open('build/package.json')); assert p['verdict']=='quarantine', p['verdict']"
+  python - <<'EOF'
+import json, sys
+p = json.load(open("build/package.json"))
+if p.get("verdict") != "quarantine":
+    print("UNEXPECTED verdict on trojan (expected quarantine):")
+    print(json.dumps(p, indent=2)[:3000]); sys.exit(1)
+EOF
   python agent/assurance_agent.py --design rtl/secure_reg.v \
       --threat-model agent/threat_model.json --offline --out build/package_clean.json
-  python -c "import json; p=json.load(open('build/package_clean.json')); assert p['verdict']=='certify', p['verdict']"
+  python - <<'EOF'
+import json, sys
+p = json.load(open("build/package_clean.json"))
+if p.get("verdict") != "certify":
+    print("UNEXPECTED verdict on clean (expected certify):")
+    print(json.dumps(p, indent=2)[:3000]); sys.exit(1)
+EOF
   pass "GhostGate template: formal, cover, trojan caught, equivalence, cocotb, agent certify/quarantine"
 }
 
