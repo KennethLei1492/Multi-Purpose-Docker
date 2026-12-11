@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# mpd-ai-plugin — make the models' Claude Code plugin (skills, build-project, agents, engineering-tools MCP server)
+# available to `claude` in this container. Idempotent; safe to run at every start.
+set -euo pipefail
+ROOT="${AI_MODELS_HOME:-/opt/advanced-ai-models}"
+PLUGIN="ai-technique-models@ai-technique-models"
+
+if claude plugin list 2>/dev/null | grep -q "ai-technique-models"; then
+  exit 0
+fi
+claude plugin marketplace add "${ROOT}" >/dev/null 2>&1 || true
+claude plugin install "${PLUGIN}" --scope user >/dev/null 2>&1 || true
+if claude plugin list 2>/dev/null | grep -q "ai-technique-models"; then
+  echo "  Claude Code plugin ${PLUGIN} installed: try /ai-technique-models:build-project in \`claude\`"
+  exit 0
+fi
+echo "  Could not register the plugin; use: claude --plugin-dir ${ROOT}" >&2
+exit 1

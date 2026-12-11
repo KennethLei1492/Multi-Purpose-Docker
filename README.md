@@ -8,6 +8,7 @@ One Docker image definition with build targets for three 2027 competitions:
 | `hwsec` | [GhostGate, Hardware Hacking Competition @ IEEE HOST 2027](https://host.conferences.computer.org/2027/hardware-hacking-competition/) (3–6 May 2027) | Yosys, SymbiYosys, eqy, mcy, Verilator, Icarus, GTKWave, SMT solvers, Verible, cocotb, pyslang, OpenROAD sidecar, trojan/assurance starter + agent container |
 | `hackathon` | [PennApps XXVII](https://pennapps.com/) (5–7 Feb 2027) | Node 24, Rust, Go, Java, PyTorch, ONNX Runtime, LiteRT, Ultralytics, PlatformIO, arduino-cli, Vercel/Firebase/Wrangler/Supabase CLIs |
 | `full` | All of the above | Everything |
+| `ai` | Your own use, **local build only** | The private [Advanced-AI-Technique-Models](docs/adr/ADR-004-local-ai-models-target.md) pipeline behind a chat page; one click with `Start-AI.cmd`; model calls on your Claude Max plan |
 | `base` | Shared by all | Ubuntu 24.04, Python 3.12 (uv), JupyterLab, VS Code in the browser (code-server), Claude Code, Anthropic/OpenAI/Gemini/LiteLLM SDKs, the [prebuilt-ai-technique-models](https://github.com/KennethLei1492/prebuilt-ai-technique-models) pipeline |
 
 ## Quick start
@@ -36,6 +37,14 @@ mpd-prefetch             # cache boards and model weights for offline live build
 Build locally instead of pulling: `.\tools\build.ps1 -Target hwsec`, or
 `docker buildx build --target hwsec -t mpd:hwsec .`
 
+## Advanced AI models: one click
+
+Double-click **`Start-AI.cmd`**. It starts Docker Desktop, builds the local `ai` image from your private
+Advanced-AI-Technique-Models clone, signs Claude Code in to your Max plan the first time, and opens the chat page at
+<http://localhost:7860>. Then prompt as you normally would. `.\Start-AI.cmd -CreateShortcut` puts an **AI Models**
+button on the desktop. Details: [docs/USAGE.md](docs/USAGE.md#2a-advanced-ai-models-one-click-then-prompt). Why it
+is local-only: [ADR-004](docs/adr/ADR-004-local-ai-models-target.md).
+
 ## Repository map
 
 ```
@@ -45,10 +54,12 @@ scripts/smoke-test.sh      real per-competition workflows used as the CI gate
 scripts/bin/               mpd-workspace, mpd-info, mpd-new, mpd-prefetch
 requirements/              base, banking, hwsec, hackathon, torch
 templates/                 banking, ghostgate, pennapps starters
-docker-compose.yml         workspaces + postgres, redis, ollama, openroad sidecars
+docker-compose.yml         workspaces + postgres, redis, ollama, openroad sidecars; `ai` (local build)
+ai/                        chat page (Gradio), mpd-ai launcher, plugin registration, smoke test for `ai`
+Start-AI.cmd               one-click start for the `ai` target (tools/start-ai.ps1)
 .devcontainer/             VS Code "Reopen in Container"
 .github/workflows/         lint, 5-target matrix build, smoke test, GHCR publish
-docs/adr/                  ADR-001 targets, ADR-002 EDA sourcing, ADR-003 environments
+docs/adr/                  ADR-001 targets, ADR-002 EDA sourcing, ADR-003 environments, ADR-004 local AI target
 docs/competitions/         requirements extracted from each competition
 docs/process/              how the pipeline was used to design this, task graph, verification matrix
 docs/ARCHITECTURE.md       layer diagram and design notes

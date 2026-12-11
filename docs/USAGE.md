@@ -22,13 +22,56 @@ package public in GitHub → Packages → Package settings.
 | Browser IDE + notebooks | `docker compose --profile banking up` → <http://localhost:8443>, <http://localhost:8888> |
 | A shell | `docker compose --profile hwsec run --rm hwsec bash` |
 | Native VS Code | Install the Dev Containers extension → *Reopen in Container* (edit `service` in `.devcontainer/devcontainer.json`) |
-| Claude Code in the container | `claude` (log in, or set `ANTHROPIC_API_KEY`) |
+| Claude Code in the container | `claude` (log in with your Claude plan; `ANTHROPIC_API_KEY` bills the API instead) |
 | Demo apps | ports 8000 (FastAPI), 8501 (Streamlit), 7860 (Gradio), 5173 (Vite), 3000 (Next.js) are mapped |
 
 Servers inside the container must listen on `0.0.0.0` (e.g. `--host 0.0.0.0`).
 Ports bind to `127.0.0.1` on the host. To show a demo to judges on the venue
 network, change `127.0.0.1:8501:8501` to `8501:8501` in `docker-compose.yml`,
 and only do that for the demo port.
+
+## 2a. Advanced AI models: one click, then prompt
+
+The `ai` target runs the private Advanced-AI-Technique-Models pipeline (version 2.1) behind a chat page. It is built
+on your machine from your own clone and is never published (see [ADR-004](adr/ADR-004-local-ai-models-target.md)).
+
+**Once:**
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (`winget install -e --id Docker.DockerDesktop`).
+2. Have your private clone next to this repository as `Advanced AI Technique Models`. Otherwise set `AI_MODELS_DIR` in
+   `.env` to its folder.
+3. Optional: run `.\Start-AI.cmd -CreateShortcut` for an **AI Models** button on the desktop.
+
+**Every time:** double-click `Start-AI.cmd` (or the desktop button). It starts Docker Desktop, builds or refreshes
+the image, starts the container and opens <http://localhost:7860>. The first build downloads the public base image
+(a few GB). On the first start it signs Claude Code in to your claude.ai **Max** plan inside the container: open the
+link it prints, approve, and paste the code back. The sign-in is kept in the `mpd-home` volume.
+
+| Tab | What it does |
+| --- | --- |
+| **Chat** | Prompt normally. Pick a mode (plain chat, engineering solver, ask my documents, all six models, multi-part planning), a Claude model (Fable, Opus, Sonnet, Haiku or a full ID) and an effort. Attach files with the paperclip. |
+| **Build a project** | Builds or improves a project in `workspace/<folder>` with the `build-project` skill (planner, implementer, verifier). Edits and commands run inside the container only. |
+| **Check an answer** | The deterministic engineering checks on a worked answer. No model call. |
+| **Local language model** | The small numpy transformer with temperature, top-k and top-p sampling. Offline. |
+| **About** | Sign-in status and versions. |
+
+Model calls run through Claude Code on your Max plan. The `ai` service never loads `.env`, the start script clears
+API variables, and the models' client strips them from every `claude` call, so nothing is billed per token.
+`claude` in the container's terminal has the models' plugin registered:
+
+```bash
+docker compose --profile ai exec ai bash                     # a shell in the running container
+claude                                                       # then /ai-technique-models:build-project ...
+```
+
+| Task | Command |
+| --- | --- |
+| Stop (keeps sign-in and files) | `.\Start-AI.cmd -Stop` |
+| Sign in again | `.\Start-AI.cmd -SignIn` |
+| Rebuild from scratch | `.\Start-AI.cmd -Rebuild` |
+| Also run JupyterLab and VS Code | set `MPD_AI_WORKSPACE=1` in `.env`, then start again |
+| Offline smoke test | `docker compose --profile ai run --rm ai /opt/mpd/ai/smoke-test.sh` (add `--full` for the models' test suite) |
+| Logs | `docker compose --profile ai logs -f ai` |
 
 ## 3. Per competition
 

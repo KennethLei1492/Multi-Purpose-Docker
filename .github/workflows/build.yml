@@ -23,7 +23,7 @@ jobs:
       - name: hadolint
         run: docker run --rm -i hadolint/hadolint hadolint --failure-threshold error - < Dockerfile
       - name: shellcheck
-        run: shellcheck --severity=error scripts/*.sh scripts/bin/*
+        run: shellcheck --severity=error scripts/*.sh scripts/bin/* ai/*.sh ai/bin/*
       - name: compose config
         run: docker compose --profile full config -q
 

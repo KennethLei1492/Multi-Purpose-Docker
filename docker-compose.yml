@@ -5,6 +5,7 @@
 #   docker compose --profile hack    up        # PennApps              (+ postgres, redis)
 #   docker compose --profile hack --profile edge-ai up   # + local LLMs via Ollama
 #   docker compose --profile full    up        # everything
+#   Start-AI.cmd  (double-click)              # Advanced AI models chat page, local build (ADR-004)
 #
 # Shell instead of the browser workspace:
 #   docker compose --profile hwsec run --rm hwsec bash
@@ -80,6 +81,40 @@ services:
       REDIS_URL: redis://redis:6379/0
       OLLAMA_HOST: http://ollama:11434
     depends_on: [postgres, redis]
+
+  # Advanced-AI-Technique-Models + chat page at http://localhost:7860.
+  # LOCAL BUILD ONLY (ADR-004): the models are copied from your private clone
+  # (AI_MODELS_DIR, default ../Advanced AI Technique Models), the image is
+  # tagged mpd-ai:local and is never pulled or pushed. Started by Start-AI.cmd,
+  # or: docker compose --profile ai up --build -d ai
+  # Not based on the x-workspace template on purpose: .env is not loaded, so no
+  # API key reaches the container; model calls use Claude Code on your Max plan.
+  ai:
+    image: mpd-ai:local
+    pull_policy: never
+    build:
+      context: .
+      target: ai
+      additional_contexts:
+        models: ${AI_MODELS_DIR:-../Advanced AI Technique Models}
+    profiles: ["ai"]
+    environment:
+      WORKSPACE_TOKEN: ${WORKSPACE_TOKEN:-}
+      PIPELINE_BACKEND: claude-code
+      PIPELINE_MODEL: ${PIPELINE_MODEL:-opus}
+      PIPELINE_EFFORT: ${PIPELINE_EFFORT:-high}
+      PIPELINE_CLAUDE_PLANS: ${PIPELINE_CLAUDE_PLANS:-max}
+      MPD_AI_WORKSPACE: ${MPD_AI_WORKSPACE:-0}
+    volumes:
+      - ./workspace:/workspace
+      - mpd-home:/home/dev          # keeps the Claude Code sign-in between starts
+    ports:
+      - "127.0.0.1:7860:7860"       # AI models chat page
+      - "127.0.0.1:8888:8888"       # JupyterLab   (MPD_AI_WORKSPACE=1)
+      - "127.0.0.1:8443:8443"       # code-server  (MPD_AI_WORKSPACE=1)
+    command: ["mpd-ai"]
+    restart: unless-stopped
+    init: false
 
   # ---------------------------------------------------------------- sidecars
   postgres:

@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1.7
+# `models` is a named build context (ADR-004), not a stage: COPY --from=models is intended.
+# hadolint global ignore=DL3022
 # =============================================================================
 #  Multi-Purpose Competition Image
-#  Targets:  base | banking | hwsec | hackathon | full
+#  Targets:  base | banking | hwsec | hackathon | full | ai (local build only, ADR-004)
 #    banking   -> The AI Banking Hackathon (The Banking Academy)
 #    hwsec     -> GhostGate, Hardware Hacking Competition @ IEEE HOST 2027
 #    hackathon -> PennApps XXVII (web, mobile, edge AI, hardware prototypes)
@@ -12,6 +14,8 @@
 
 ARG BASE_IMAGE=ubuntu:24.04
 ARG UV_VERSION=latest
+# `ai` target only: the published base image (public), so the local AI build skips rebuilding base.
+ARG AI_BASE_IMAGE=ghcr.io/kennethlei1492/multi-purpose-docker:base
 
 # -----------------------------------------------------------------------------
 # Download stages: large prebuilt toolchains, cached independently.
@@ -194,3 +198,56 @@ COPY --from=verible /opt/verible /opt/verible
 RUN --mount=type=cache,target=/home/dev/.cache/uv,uid=1000,gid=1000 \
     TORCH_INDEX_URL="${TORCH_INDEX_URL}" OPENROAD_DEB_URL="${OPENROAD_DEB_URL}" \
     /opt/mpd/scripts/install-target.sh banking hwsec hackathon
+
+# -----------------------------------------------------------------------------
+# ai: the Advanced-AI-Technique-Models pipeline (private) + a browser chat page.
+# LOCAL BUILD ONLY (ADR-004). The models come from a named build context that
+# points at your private clone; this public repository holds no model code, CI
+# never builds this target, and its image is tagged mpd-ai:local, never ghcr.io.
+#   Start-AI.cmd (double-click)  or  docker compose --profile ai up --build ai
+# Model calls run through Claude Code on your claude.ai Max plan (no API key).
+# -----------------------------------------------------------------------------
+FROM ${AI_BASE_IMAGE} AS ai
+ARG CLAUDE_CODE_VERSION=latest
+ENV MPD_TARGET=ai \
+    AI_MODELS_HOME=/opt/advanced-ai-models \
+    PIPELINE_BACKEND=claude-code \
+    AI_UI_PORT=7860
+USER root
+RUN install -d -o dev -g dev /opt/advanced-ai-models /opt/mpd/ai
+USER dev
+# Only what the packages, skills, plugin and tests need: no .venv, .git, benchmark baselines or caches.
+COPY --from=models --chown=dev:dev pyproject.toml README.md requirements.txt /opt/advanced-ai-models/
+COPY --from=models --chown=dev:dev common /opt/advanced-ai-models/common
+COPY --from=models --chown=dev:dev hybrid_retrieval_model /opt/advanced-ai-models/hybrid_retrieval_model
+COPY --from=models --chown=dev:dev task_decomposition_model /opt/advanced-ai-models/task_decomposition_model
+COPY --from=models --chown=dev:dev answer_verification_model /opt/advanced-ai-models/answer_verification_model
+COPY --from=models --chown=dev:dev parallelization_model /opt/advanced-ai-models/parallelization_model
+COPY --from=models --chown=dev:dev caching_model /opt/advanced-ai-models/caching_model
+COPY --from=models --chown=dev:dev pipeline_rag_model /opt/advanced-ai-models/pipeline_rag_model
+COPY --from=models --chown=dev:dev engineering_solver_model /opt/advanced-ai-models/engineering_solver_model
+COPY --from=models --chown=dev:dev eval_lab_model /opt/advanced-ai-models/eval_lab_model
+COPY --from=models --chown=dev:dev mcp_server /opt/advanced-ai-models/mcp_server
+COPY --from=models --chown=dev:dev local_lm_model /opt/advanced-ai-models/local_lm_model
+COPY --from=models --chown=dev:dev examples /opt/advanced-ai-models/examples
+COPY --from=models --chown=dev:dev docs /opt/advanced-ai-models/docs
+COPY --from=models --chown=dev:dev benchmarks/data /opt/advanced-ai-models/benchmarks/data
+COPY --from=models --chown=dev:dev skills /opt/advanced-ai-models/skills
+COPY --from=models --chown=dev:dev agents /opt/advanced-ai-models/agents
+COPY --from=models --chown=dev:dev .claude-plugin /opt/advanced-ai-models/.claude-plugin
+COPY --from=models --chown=dev:dev tools /opt/advanced-ai-models/tools
+COPY --chown=dev:dev ai/ /opt/mpd/ai/
+RUN --mount=type=cache,target=/home/dev/.cache/uv,uid=1000,gid=1000 \
+    set -eux; \
+    find /opt/advanced-ai-models -name __pycache__ -type d -prune -exec rm -rf {} +; \
+    uv pip install --reinstall-package prebuilt-ai-technique-models "/opt/advanced-ai-models[lm,retrieval]" "gradio>=6,<7" pypdf; \
+    python -c "import pipeline_core, local_lm, engineering_solver, engineering_tools_mcp, gradio; assert pipeline_core.__version__ >= '2.1', pipeline_core.__version__"; \
+    chmod +x /opt/mpd/ai/bin/* /opt/mpd/ai/smoke-test.sh; \
+    ln -sf /opt/mpd/ai/bin/* /opt/mpd/bin/
+# A current Claude Code: older releases refuse newer models (e.g. Fable needs 2.1.290+).
+RUN --mount=type=cache,target=/home/dev/.npm,uid=1000,gid=1000 \
+    npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && claude --version
+EXPOSE 7860
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["sh", "-c", "curl -fsS http://127.0.0.1:7860/ >/dev/null || exit 1"]
+CMD ["mpd-ai"]

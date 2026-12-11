@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# mpd-ai — start the AI models chat page on port 7860 (the `ai` service's command).
+#   MPD_AI_WORKSPACE=1  also start JupyterLab (8888) and VS Code in the browser (8443), as mpd-workspace does.
+# Model calls go through Claude Code on the claude.ai Max plan. API credentials are cleared here, so neither the
+# page nor anything it starts can bill an API account (the Python client strips them from `claude` as well).
+set -euo pipefail
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL \
+      CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+
+mpd-ai-plugin || echo "  (Claude Code plugin not registered yet; the page still works)"
+
+cat <<EOF
+
+  ┌───────────────────────────────────────────────────────────────┐
+  │  Advanced AI Technique Models
+  │  Chat page : http://localhost:${AI_UI_PORT:-7860}
+  │  Sign in   : docker compose --profile ai exec ai claude auth login
+  │  Workspace : ${WORKSPACE_ROOT:-/workspace}
+  └───────────────────────────────────────────────────────────────┘
+
+EOF
+
+if [ "${MPD_AI_WORKSPACE:-0}" = "1" ]; then
+  mpd-workspace &
+fi
+
+cd /opt/mpd/ai
+python app.py &
+wait -n
