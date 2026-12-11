@@ -49,11 +49,11 @@ link it prints, approve, and paste the code back. The sign-in is kept in the `mp
 
 | Tab | What it does |
 | --- | --- |
-| **Chat** | Prompt normally. Pick a mode (plain chat, engineering solver, ask my documents, all six models, multi-part planning), a Claude model (Fable, Opus, Sonnet, Haiku or a full ID) and an effort. Attach files with the paperclip. |
+| **Chat** | Prompt normally. Pick a mode in the left panel (plain chat, engineering solver, ask my documents, all six models, multi-part planning), a Claude model (Fable, Opus, Sonnet, Haiku or a full ID) and an effort, or start from an example card. Attach files with the paperclip. The banner shows whether Claude is signed in. |
 | **Build a project** | Builds or improves a project in `workspace/<folder>` with the `build-project` skill (planner, implementer, verifier). Edits and commands run inside the container only. |
 | **Check an answer** | The deterministic engineering checks on a worked answer. No model call. |
-| **Local language model** | The small numpy transformer with temperature, top-k and top-p sampling. Offline. |
-| **About** | Sign-in status and versions. |
+| **Local model** | The small numpy transformer with temperature, top-k and top-p sampling, and the 20 concepts it implements. Offline. |
+| **About** | What's inside, billing and privacy, where files are saved, sign-in status and versions. |
 
 Model calls run through Claude Code on your Max plan. The `ai` service never loads `.env`, the start script clears
 API variables, and the models' client strips them from every `claude` call, so nothing is billed per token.
