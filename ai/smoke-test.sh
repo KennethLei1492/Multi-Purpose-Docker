@@ -28,8 +28,48 @@ pass "models"
 python "${ROOT}/tools/plugin_launcher.py" run -m engineering_tools_mcp --list-tools | grep -q check_engineering_answer
 pass "engineering-tools MCP server"
 
-(cd /opt/mpd/ai && python -c "import app; app.build_ui()")
-pass "chat page builds"
+section "ai: the page server"
+TMP="$(mktemp -d)"
+mkdir -p "${TMP}/ws"
+(cd /opt/mpd/ai && AI_DATA_DIR="${TMP}/data" WORKSPACE_ROOT="${TMP}/ws" python - <<'EOF'
+import time
+from fastapi.testclient import TestClient
+import server, engine
+
+c = TestClient(server.app)
+assert c.get("/").status_code == 200 and "app.js" in c.get("/").text
+st = c.get("/api/state").json()
+assert {"plan", "threads", "active", "settings", "resources"} <= set(st)
+meta = c.get("/api/meta").json()
+assert "solver" in meta["modes"] and meta["models"]
+
+def run(body):
+    job = c.post("/api/jobs", json=body).json()
+    for _ in range(300):
+        j = c.get(f"/api/jobs/{job['id']}").json()
+        if j["status"] not in ("queued", "running"):
+            return j
+        time.sleep(0.1)
+    raise AssertionError("job did not finish")
+
+j = run({"mode": "check", "prompt": "I = P/V = 60 W / 12 V = 6 A\n\nAnswer: 6 A", "options": {"task": "Find the current"}})
+assert j["status"] == "done" and "hard problem" in j["result"], j
+assert [e["type"] for e in j["events"]][:2] == ["status", "status"] and any(e["type"] == "stage_start" for e in j["events"])
+j2 = run({"mode": "local", "prompt": "The pump", "options": {"max_new_tokens": 8}})
+assert j2["status"] == "done" and "Perplexity" in j2["result"]
+t = c.get(f"/api/threads/{j['thread_id']}").json()
+assert [m["role"] for m in t["messages"]] == ["user", "assistant"] and t["messages"][1]["html"]
+body = c.get(f"/api/jobs/{j['id']}/stream").text
+assert "event: step" in body and '"type": "end"' in body           # replay after the fact
+assert "Check an answer" in c.get("/api/log/export?format=md").text
+assert c.post("/api/jobs", json={"mode": "check", "prompt": "x"}, headers={"Origin": "http://evil.example"}).status_code == 403
+assert c.get("/", headers={"Host": "evil.example"}).status_code == 403
+assert (engine.AI_DIR / "prompt-log.jsonl").exists()
+print("  page: jobs, live steps, replay, prompt log and the localhost-only guard ok")
+EOF
+)
+rm -rf "${TMP}"
+pass "page server"
 
 claude --version >/dev/null
 pass "claude $(claude --version | head -1)"

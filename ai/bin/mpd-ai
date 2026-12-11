@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mpd-ai — start the AI models chat page on port 7860 (the `ai` service's command).
+# mpd-ai — start the AI models page on port 7860 (the `ai` service's command).
 #   MPD_AI_WORKSPACE=1  also start JupyterLab (8888) and VS Code in the browser (8443), as mpd-workspace does.
 # Model calls go through Claude Code on the claude.ai Max plan. API credentials are cleared here, so neither the
 # page nor anything it starts can bill an API account (the Python client strips them from `claude` as well).
@@ -13,9 +13,9 @@ cat <<EOF
 
   ┌───────────────────────────────────────────────────────────────┐
   │  Advanced AI Technique Models
-  │  Chat page : http://localhost:${AI_UI_PORT:-7860}
+  │  Page      : http://localhost:${AI_UI_PORT:-7860}
   │  Sign in   : docker compose --profile ai exec ai claude auth login
-  │  Workspace : ${WORKSPACE_ROOT:-/workspace}
+  │  Workspace : ${WORKSPACE_ROOT:-/workspace}   (prompt log in .ai/)
   └───────────────────────────────────────────────────────────────┘
 
 EOF
@@ -24,6 +24,7 @@ if [ "${MPD_AI_WORKSPACE:-0}" = "1" ]; then
   mpd-workspace &
 fi
 
-cd /opt/mpd/ai
-python app.py &
+# One worker process: the job manager, its queue and the live-step streams live in it.
+python -m uvicorn server:app --app-dir /opt/mpd/ai --host 0.0.0.0 --port "${AI_UI_PORT:-7860}" \
+  --log-level warning --timeout-graceful-shutdown 5 &
 wait -n

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advanced AI Technique Models</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body class="theme-dark">
+  <div id="app">
+    <!-- ribbon: Obsidian's left icon strip -->
+    <nav id="ribbon" aria-label="Views">
+      <img class="ribbon-logo" src="/favicon.svg" alt="" width="26" height="26">
+      <button class="rb" data-cmd="new-chat" title="New conversation (Ctrl+N)" aria-label="New conversation">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M12 8v5M9.5 10.5h5"/></svg></button>
+      <button class="rb" data-cmd="new-project" title="Build a project" aria-label="Build a project">
+        <svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M12 12v5M9.5 14.5h5"/></svg></button>
+      <button class="rb" data-cmd="open-log" title="Prompt log" aria-label="Prompt log">
+        <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+      <button class="rb" data-cmd="open-usage" title="Token usage and model verification" aria-label="Usage">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+      <button class="rb" data-cmd="open-tools" title="Check an answer · local model" aria-label="Tools">
+        <svg viewBox="0 0 24 24"><path d="M14 6l4 4-8 8H6v-4z"/><path d="M12 8l4 4"/></svg></button>
+      <div class="rb-spacer"></div>
+      <button class="rb" data-cmd="palette" title="Command palette (Ctrl+Shift+P)" aria-label="Command palette">
+        <svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></button>
+      <button class="rb" data-cmd="toggle-theme" title="Light / dark" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+      <button class="rb" data-cmd="open-settings" title="Settings and performance" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </nav>
+
+    <!-- sidebar: the vault -->
+    <aside id="sidebar" aria-label="Vault">
+      <div class="side-head">
+        <span class="vault-name">AI Workspace</span>
+        <button class="icon-btn" data-cmd="new-chat" title="New conversation" aria-label="New conversation">+</button>
+      </div>
+      <input id="search" type="search" placeholder="Search conversations and projects" aria-label="Search">
+      <div class="side-scroll">
+        <div class="side-section"><div class="side-title">Running</div><ul id="list-active" class="tree"></ul></div>
+        <div class="side-section"><div class="side-title">Conversations</div><ul id="list-chats" class="tree"></ul></div>
+        <div class="side-section"><div class="side-title">Projects <button class="icon-btn small" data-cmd="new-project" title="New project" aria-label="New project">+</button></div><ul id="list-projects" class="tree"></ul></div>
+      </div>
+    </aside>
+
+    <!-- editor: Sublime-style tabs over an Obsidian-style note -->
+    <main id="main">
+      <div id="tabbar" role="tablist"></div>
+      <div id="view"></div>
+    </main>
+
+    <!-- right panel: live steps like Claude's progress, plus properties -->
+    <aside id="inspector" aria-label="Steps and properties">
+      <div class="insp-tabs" role="tablist">
+        <button class="insp-tab active" data-insp="steps">Steps</button>
+        <button class="insp-tab" data-insp="props">Properties</button>
+      </div>
+      <div id="insp-body"></div>
+    </aside>
+
+    <footer id="statusbar">
+      <span id="sb-plan" class="sb-item"></span>
+      <span id="sb-jobs" class="sb-item"></span>
+      <span class="sb-grow"></span>
+      <span id="sb-tokens" class="sb-item"></span>
+      <span id="sb-cpu" class="sb-item"></span>
+      <span id="sb-mem" class="sb-item"></span>
+      <span id="sb-model" class="sb-item"></span>
+    </footer>
+  </div>
+
+  <div id="palette" class="hidden" role="dialog" aria-label="Command palette">
+    <div class="pal-box">
+      <input id="pal-input" placeholder="Type a command or a conversation name" aria-label="Command">
+      <ul id="pal-list"></ul>
+    </div>
+  </div>
+  <div id="toast" class="hidden" role="status"></div>
+  <script src="/web/app.js"></script>
+</body>
+</html>

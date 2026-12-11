@@ -8,7 +8,7 @@ One Docker image definition with build targets for three 2027 competitions:
 | `hwsec` | [GhostGate, Hardware Hacking Competition @ IEEE HOST 2027](https://host.conferences.computer.org/2027/hardware-hacking-competition/) (3–6 May 2027) | Yosys, SymbiYosys, eqy, mcy, Verilator, Icarus, GTKWave, SMT solvers, Verible, cocotb, pyslang, OpenROAD sidecar, trojan/assurance starter + agent container |
 | `hackathon` | [PennApps XXVII](https://pennapps.com/) (5–7 Feb 2027) | Node 24, Rust, Go, Java, PyTorch, ONNX Runtime, LiteRT, Ultralytics, PlatformIO, arduino-cli, Vercel/Firebase/Wrangler/Supabase CLIs |
 | `full` | All of the above | Everything |
-| `ai` | Your own use, **local build only** | The private [Advanced-AI-Technique-Models](docs/adr/ADR-004-local-ai-models-target.md) pipeline behind a chat page; one click with `Start-AI.cmd`; model calls on your Claude Max plan |
+| `ai` | Your own use, **local build only** | The private [Advanced-AI-Technique-Models](docs/adr/ADR-004-local-ai-models-target.md) pipeline in a local web app: live steps, several prompts at once, prompt log, project memory; one click with `Start-AI.cmd`; model calls on your Claude Max plan |
 | `base` | Shared by all | Ubuntu 24.04, Python 3.12 (uv), JupyterLab, VS Code in the browser (code-server), Claude Code, Anthropic/OpenAI/Gemini/LiteLLM SDKs, the [prebuilt-ai-technique-models](https://github.com/KennethLei1492/prebuilt-ai-technique-models) pipeline |
 
 ## Quick start
@@ -40,8 +40,9 @@ Build locally instead of pulling: `.\tools\build.ps1 -Target hwsec`, or
 ## Advanced AI models: one click
 
 Double-click **`Start-AI.cmd`**. It starts Docker Desktop, builds the local `ai` image from your private
-Advanced-AI-Technique-Models clone, signs Claude Code in to your Max plan the first time, and opens the chat page at
-<http://localhost:7860>. Then prompt as you normally would. `.\Start-AI.cmd -CreateShortcut` puts an **AI Models**
+Advanced-AI-Technique-Models clone, signs Claude Code in to your Max plan the first time, and opens the app at
+<http://localhost:7860>. Then prompt as you normally would: jobs run on the server with live steps, several at once,
+and every prompt is logged with the model that answered. `.\Start-AI.cmd -CreateShortcut` puts an **AI Models**
 button on the desktop. Details: [docs/USAGE.md](docs/USAGE.md#2a-advanced-ai-models-one-click-then-prompt). Why it
 is local-only: [ADR-004](docs/adr/ADR-004-local-ai-models-target.md).
 
@@ -55,7 +56,7 @@ scripts/bin/               mpd-workspace, mpd-info, mpd-new, mpd-prefetch
 requirements/              base, banking, hwsec, hackathon, torch
 templates/                 banking, ghostgate, pennapps starters
 docker-compose.yml         workspaces + postgres, redis, ollama, openroad sidecars; `ai` (local build)
-ai/                        chat page (Gradio), mpd-ai launcher, plugin registration, smoke test for `ai`
+ai/                        the AI web app (FastAPI server, job engine, web/ front end), mpd-ai launcher, smoke test
 Start-AI.cmd               one-click start for the `ai` target (tools/start-ai.ps1)
 .devcontainer/             VS Code "Reopen in Container"
 .github/workflows/         lint, 5-target matrix build, smoke test, GHCR publish

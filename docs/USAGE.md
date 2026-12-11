@@ -23,7 +23,7 @@ package public in GitHub → Packages → Package settings.
 | A shell | `docker compose --profile hwsec run --rm hwsec bash` |
 | Native VS Code | Install the Dev Containers extension → *Reopen in Container* (edit `service` in `.devcontainer/devcontainer.json`) |
 | Claude Code in the container | `claude` (log in with your Claude plan; `ANTHROPIC_API_KEY` bills the API instead) |
-| Demo apps | ports 8000 (FastAPI), 8501 (Streamlit), 7860 (Gradio), 5173 (Vite), 3000 (Next.js) are mapped |
+| Demo apps | ports 8000 (FastAPI), 8501 (Streamlit), 7860 (Gradio; the `ai` page in the `ai` profile), 5173 (Vite), 3000 (Next.js) are mapped |
 
 Servers inside the container must listen on `0.0.0.0` (e.g. `--host 0.0.0.0`).
 Ports bind to `127.0.0.1` on the host. To show a demo to judges on the venue
@@ -32,7 +32,7 @@ and only do that for the demo port.
 
 ## 2a. Advanced AI models: one click, then prompt
 
-The `ai` target runs the private Advanced-AI-Technique-Models pipeline (version 2.1) behind a chat page. It is built
+The `ai` target runs the private Advanced-AI-Technique-Models pipeline (version 2.1) behind a local web app. It is built
 on your machine from your own clone and is never published (see [ADR-004](adr/ADR-004-local-ai-models-target.md)).
 
 **Once:**
@@ -47,13 +47,42 @@ the image, starts the container and opens <http://localhost:7860>. The first bui
 (a few GB). On the first start it signs Claude Code in to your claude.ai **Max** plan inside the container: open the
 link it prints, approve, and paste the code back. The sign-in is kept in the `mpd-home` volume.
 
-| Tab | What it does |
+The page looks like a note-taking app crossed with a code editor:
+- On the left, a vault of conversations and projects, plus a list of what's running.
+- In the middle, tabs of notes, each with a composer at the bottom.
+- On the right, a **Steps** panel that shows the work live, the way Claude does: each pipeline stage, every model call
+  with the model the API reported and its tokens, tool use, and a build's task list.
+- At the bottom, a status bar with sign-in, running jobs, today's tokens, CPU and RAM.
+
+`Ctrl+Shift+P` opens the command palette.
+
+| Where | What it does |
 | --- | --- |
-| **Chat** | Prompt normally. Pick a mode in the left panel (plain chat, engineering solver, ask my documents, all six models, multi-part planning), a Claude model (Fable, Opus, Sonnet, Haiku or a full ID) and an effort, or start from an example card. Attach files with the paperclip. The banner shows whether Claude is signed in. |
-| **Build a project** | Builds or improves a project in `workspace/<folder>` with the `build-project` skill (planner, implementer, verifier). Edits and commands run inside the container only. |
-| **Check an answer** | The deterministic engineering checks on a worked answer. No model call. |
-| **Local model** | The small numpy transformer with temperature, top-k and top-p sampling, and the 20 concepts it implements. Offline. |
-| **About** | What's inside, billing and privacy, where files are saved, sign-in status and versions. |
+| **Conversation** | Prompt normally. Pick a mode (chat, engineering solver, ask my documents, all six models, multi-part planning, check an answer, local model), a Claude model (Fable, Opus, Sonnet, Haiku or a full ID), an effort and a preset. Attach files. |
+| **Project** | Builds or improves `workspace/<folder>` with the `build-project` skill. Each project keeps its Claude session, so the next prompt **continues** it instead of starting over (tick *fresh start* to begin anew). Every build appends to the project's `AI_PROVENANCE.md` and saves its full transcript in `workspace/.ai/runs/`. |
+| **Prompt log** | Every prompt: the model requested and the models the API reported, tokens, time, outcome. Export as Markdown, CSV or JSONL; also written to `workspace/.ai/prompt-log.md`. |
+| **Usage** | Tokens by model and by day, and a requested-vs-reported table that shows which Claude model actually answered. |
+| **Tools** | The deterministic answer checker and the local transformer (temperature, top-k, top-p). Offline. |
+| **Settings** | Prompts that run at once, parallel model calls, default model, effort and preset, light model, build context size, and live CPU and memory. |
+
+**Several prompts at once.** Up to `max_jobs` prompts run at the same time (3 by default), each conversation or project
+separately; two builds of the same folder wait for each other.
+
+**Nothing is lost when you disconnect.** Jobs run on the server, so you can close the tab or lose the connection.
+The page replays the steps when it reconnects. Conversations, jobs and steps are kept in a database on the
+`mpd-home` volume, so they survive restarts too. A build interrupted by a restart can be resumed from its saved
+Claude session.
+
+**Presets** decide which Claude model answers each pipeline stage:
+- **economy**: every stage on the light model (Haiku) at low effort.
+- **balanced** (default): quick stages on the light model. These are routing, grading, reranking, judging,
+  strategy picking and the verifier's independent re-derivations. Drafting, planning and synthesis use your model.
+- **thorough**: every stage on your model.
+
+The engineering solver drafts once and re-drafts only when the deterministic checks fail.
+
+Builds are told not to poll in loops or print whole logs, and they compact their context past 160k tokens. Most of a
+long build's tokens are context re-read on every turn, so these rules matter.
 
 Model calls run through Claude Code on your Max plan. The `ai` service never loads `.env`, the start script clears
 API variables, and the models' client strips them from every `claude` call, so nothing is billed per token.
@@ -70,6 +99,7 @@ claude                                                       # then /ai-techniqu
 | Sign in again | `.\Start-AI.cmd -SignIn` |
 | Rebuild from scratch | `.\Start-AI.cmd -Rebuild` |
 | Also run JupyterLab and VS Code | set `MPD_AI_WORKSPACE=1` in `.env`, then start again |
+| More RAM / CPUs for Docker | `.\Start-AI.cmd -MemoryGB 12 -Cpus 14` (edits `%UserProfile%\.wslconfig` after asking, keeps a backup, restarts Docker) |
 | Offline smoke test | `docker compose --profile ai run --rm ai /opt/mpd/ai/smoke-test.sh` (add `--full` for the models' test suite) |
 | Logs | `docker compose --profile ai logs -f ai` |
 

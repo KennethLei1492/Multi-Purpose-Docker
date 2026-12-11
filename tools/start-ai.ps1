@@ -19,6 +19,8 @@
     .\tools\start-ai.ps1 -SignIn         # sign in again (another account, or after signing out)
     .\tools\start-ai.ps1 -Stop           # stop the container (the sign-in and workspace stay)
     .\tools\start-ai.ps1 -Rebuild        # rebuild from scratch, e.g. after pulling model changes
+.EXAMPLE
+    .\tools\start-ai.ps1 -MemoryGB 12 -Cpus 14   # give Docker (WSL 2) more RAM and CPUs; asks first, restarts Docker
 #>
 [CmdletBinding()]
 param(
@@ -26,7 +28,10 @@ param(
     [switch]$SignIn,
     [switch]$Stop,
     [switch]$Rebuild,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [int]$MemoryGB = 0,
+    [int]$Cpus = 0,
+    [int]$SwapGB = -1
 )
 
 $ErrorActionPreference = 'Continue'
@@ -56,6 +61,54 @@ if ($CreateShortcut) {
     $sc.Save()
     Write-Step "Desktop button created: $link"
     exit 0
+}
+
+# --- 0. more CPU / memory for Docker (WSL 2) ----------------------------------------------------------------
+# Docker Desktop on Windows runs in the WSL 2 VM, which by default gets half of the RAM. Its limits live in
+# %UserProfile%\.wslconfig ([wsl2] memory / processors / swap) and take effect after `wsl --shutdown`.
+if ($MemoryGB -gt 0 -or $Cpus -gt 0 -or $SwapGB -ge 0) {
+    Write-Step 'Docker resources (WSL 2)'
+    $totalGB = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+    $cores = (Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+    if ($MemoryGB -gt 0 -and ($MemoryGB -lt 2 -or $MemoryGB -gt ($totalGB - 2))) { Stop-WithError "MemoryGB must be between 2 and $($totalGB - 2) on this computer ($totalGB GB installed; leave some for Windows)." }
+    if ($Cpus -gt 0 -and $Cpus -gt $cores) { Stop-WithError "Cpus must be at most $cores on this computer." }
+    $cfg = Join-Path $env:USERPROFILE '.wslconfig'
+    $lines = @()
+    if (Test-Path $cfg) { $lines = @(Get-Content -LiteralPath $cfg) }
+    $want = [ordered]@{}
+    if ($MemoryGB -gt 0) { $want['memory'] = "$($MemoryGB)GB" }
+    if ($Cpus -gt 0) { $want['processors'] = "$Cpus" }
+    if ($SwapGB -ge 0) { $want['swap'] = "$($SwapGB)GB" }
+    # rewrite the keys inside [wsl2], keep everything else
+    $out = New-Object System.Collections.Generic.List[string]
+    $section = ''; $done = @{}
+    foreach ($l in $lines) {
+        if ($l -match '^\s*\[(.+)\]\s*$') {
+            if ($section -eq 'wsl2') { foreach ($k in $want.Keys) { if (-not $done[$k]) { $out.Add("$k=$($want[$k])"); $done[$k] = $true } } }
+            $section = $Matches[1].Trim().ToLower()
+            $out.Add($l); continue
+        }
+        if ($section -eq 'wsl2' -and $l -match '^\s*([A-Za-z]+)\s*=' -and $want.Contains($Matches[1].ToLower())) {
+            $k = $Matches[1].ToLower(); $out.Add("$k=$($want[$k])"); $done[$k] = $true; continue
+        }
+        $out.Add($l)
+    }
+    if ($section -eq 'wsl2') { foreach ($k in $want.Keys) { if (-not $done[$k]) { $out.Add("$k=$($want[$k])"); $done[$k] = $true } } }
+    if (-not ($lines | Where-Object { $_ -match '^\s*\[wsl2\]\s*$' })) { $out.Add('[wsl2]'); foreach ($k in $want.Keys) { $out.Add("$k=$($want[$k])") } }
+    Write-Info "This computer: $totalGB GB RAM, $cores logical CPUs. New WSL 2 settings in $($cfg):"
+    $out | ForEach-Object { Write-Info "  $_" }
+    $running = 0
+    try { $running = @((Invoke-RestMethod -Uri "$Url/api/state" -TimeoutSec 3).active).Count } catch { }
+    if ($running -gt 0) { Write-Host "    ! $running prompt(s) are running on the page; restarting Docker interrupts them (builds can be resumed later)." -ForegroundColor Yellow }
+    $answer = Read-Host '    Apply this and restart Docker Desktop now? [y/N]'
+    if ($answer -notmatch '^[yY]') { Write-Info 'Nothing changed.'; exit 0 }
+    if (Test-Path $cfg) { Copy-Item -LiteralPath $cfg -Destination "$cfg.bak-$(Get-Date -Format yyyyMMdd-HHmmss)" }
+    [System.IO.File]::WriteAllLines($cfg, $out, (New-Object System.Text.UTF8Encoding $false))
+    Write-Info 'Stopping Docker Desktop and WSL...'
+    Get-Process -Name 'Docker Desktop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    & wsl.exe --shutdown
+    Start-Sleep -Seconds 5
+    Write-Info 'Done. Docker starts again below with the new limits.'
 }
 
 # --- 1. Docker ---------------------------------------------------------------------------------------------

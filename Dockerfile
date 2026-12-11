@@ -240,8 +240,9 @@ COPY --chown=dev:dev ai/ /opt/mpd/ai/
 RUN --mount=type=cache,target=/home/dev/.cache/uv,uid=1000,gid=1000 \
     set -eux; \
     find /opt/advanced-ai-models -name __pycache__ -type d -prune -exec rm -rf {} +; \
-    uv pip install --reinstall-package prebuilt-ai-technique-models "/opt/advanced-ai-models[lm,retrieval]" "gradio>=6,<7" pypdf; \
-    python -c "import pipeline_core, local_lm, engineering_solver, engineering_tools_mcp, gradio; assert pipeline_core.__version__ >= '2.1', pipeline_core.__version__"; \
+    uv pip install --reinstall-package prebuilt-ai-technique-models "/opt/advanced-ai-models[lm,retrieval]" \
+      fastapi uvicorn psutil markdown-it-py pygments python-multipart httpx pypdf; \
+    python -c "import pipeline_core, local_lm, engineering_solver, engineering_tools_mcp, fastapi, uvicorn, psutil, markdown_it, pygments, multipart; assert pipeline_core.__version__ >= '2.1', pipeline_core.__version__"; \
     chmod +x /opt/mpd/ai/bin/* /opt/mpd/ai/smoke-test.sh; \
     ln -sf /opt/mpd/ai/bin/* /opt/mpd/bin/
 # A current Claude Code: older releases refuse newer models (e.g. Fable needs 2.1.290+).

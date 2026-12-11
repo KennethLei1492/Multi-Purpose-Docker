@@ -25,7 +25,7 @@ It must start with one click and then take prompts normally. Three constraints s
 - **A new `ai` Dockerfile target, built locally only.**
   - It starts from the published `base` image and copies the models from a named build context, `models`. Compose
     points that context at the owner's private clone (`AI_MODELS_DIR`, default `../Advanced AI Technique Models`).
-  - This repository holds only integration code: the `ai/` chat page, scripts and compose service.
+  - This repository holds only integration code: the `ai/` web app, scripts and compose service.
   - CI never builds the target. The image is tagged `mpd-ai:local` with `pull_policy: never`, so it can't be pushed
     to GHCR by the existing workflow or pulled by mistake.
 - **Model calls go through Claude Code signed in with claude.ai.**
@@ -34,12 +34,17 @@ It must start with one click and then take prompts normally. Three constraints s
   - The `ai` service does not load `.env` (where competition API keys live).
   - `mpd-ai` clears API variables before starting anything.
   - The sign-in is done once, inside the container, and kept in the `mpd-home` volume.
-- **The prompt surface is a Gradio page on 127.0.0.1:7860**, with five tabs:
-  - **chat**, in five modes: plain chat, engineering solver, ask my documents, all six models, multi-part planning;
-  - **build a project** (the plugin's `build-project` skill, headless);
-  - **check an answer** (deterministic, no model call);
-  - **local language model**;
-  - **about**.
+- **The prompt surface is a small local web app on 127.0.0.1:7860** (`ai/server.py`, `ai/engine.py`, `ai/web/`).
+  It replaced the first Gradio page, which could neither show progress nor run more than one prompt.
+  - Every prompt is a server-side job: several at once (`max_jobs`), unaffected by browser disconnects.
+  - Live steps stream over Server-Sent Events and are stored, so a reconnecting page replays them.
+  - Conversations, jobs, steps and settings live in SQLite on the `mpd-home` volume.
+  - A prompt tracker records the requested and API-reported models, tokens and outcome, exported to
+    `workspace/.ai/`. Builds also append `AI_PROVENANCE.md` to their project and keep their Claude transcript.
+  - Projects keep their Claude session and continue it (`claude --resume`) rather than starting over.
+  - Presets route quick pipeline stages to the light model to save tokens.
+  - The layout follows Obsidian (vault, notes, properties) and Sublime Text (tabs, minimap, command palette,
+    status bar). There are no external scripts or fonts.
 
   `claude` in the container has the plugin registered for terminal use.
 - **One click.** `Start-AI.cmd` (or a desktop shortcut from `-CreateShortcut`) runs `tools/start-ai.ps1`, which:
@@ -64,5 +69,6 @@ It must start with one click and then take prompts normally. Three constraints s
 - The first start downloads the public base image (several GB); later starts take seconds.
 - A collaborator needs their own access to the private repository and their own Claude sign-in.
 - Docker Desktop must be installed on the host. `Start-AI.cmd` explains what to do when it isn't.
+- `Start-AI.cmd -MemoryGB N -Cpus N` raises Docker's WSL 2 limits (`.wslconfig`, after confirmation, with a backup).
 - Changes to the models are picked up by the next `Start-AI.cmd` (the build cache invalidates on changed files);
   `-Rebuild` forces a clean build.
