@@ -47,14 +47,32 @@ the image, starts the container and opens <http://localhost:7860>. The first bui
 (a few GB). On the first start it signs Claude Code in to your claude.ai **Max** plan inside the container: open the
 link it prints, approve, and paste the code back. The sign-in is kept in the `mpd-home` volume.
 
-The page looks like a note-taking app crossed with a code editor:
-- On the left, a vault of conversations and projects, plus a list of what's running.
-- In the middle, tabs of notes, each with a composer at the bottom.
-- On the right, a **Steps** panel that shows the work live, the way Claude does: each pipeline stage, every model call
-  with the model the API reported and its tokens, tool use, and a build's task list.
-- At the bottom, a status bar with sign-in, running jobs, today's tokens, CPU and RAM.
+The page is laid out like the Obsidian note-taking app:
+- **Ribbon** (far left): new conversation, new project, graph view, quick switcher, prompt log, usage, tools, command
+  palette.
+- **Left sidebar**: a **Files** tab with a folder tree (Running, Conversations, and Projects, each project listing its
+  prompts), and a **Search** tab that searches every title and prompt. Right-click an item to rename, export, delete
+  or resume it.
+- **Tabs and notes**: each conversation or project opens as a note. A note has a title, a **Properties** block (type,
+  folder, Claude session, prompts, the models the API reported, tokens), your prompts as callouts, and Claude's
+  answers. Prompts still running show a live **Working** callout with the build's task list and its latest steps.
+  The note follows new output while you are at the bottom; scroll up to read, and **Jump to latest** brings you back.
+- **Right sidebar**: **Steps** (every pipeline stage, every model call with the model that answered and its tokens,
+  tool use), **Outline** (each prompt and the headings of each answer) and **Properties** of the selected prompt.
+- **Status bar** (bottom right): sign-in, running prompts, today's tokens including running ones, CPU, RAM, defaults.
+- **Graph view**: conversations and projects linked to the Claude models (and optionally the modes) they used.
 
-`Ctrl+Shift+P` opens the command palette.
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+P` | Command palette |
+| `Ctrl+O` | Quick switcher: open a conversation or project |
+| `Ctrl+Shift+F` | Search prompts and titles |
+| `Ctrl+G` | Graph view |
+| `Ctrl+,` | Settings |
+| `Alt+N` / `Alt+T` / `Alt+W` | New conversation / new tab / close tab |
+| `Alt+←` / `Alt+→` | Back / forward |
+| `Ctrl+B` / `Ctrl+Alt+B` | Toggle the left / right sidebar |
+| `Ctrl+Enter` | Send the prompt |
 
 | Where | What it does |
 | --- | --- |
@@ -63,7 +81,7 @@ The page looks like a note-taking app crossed with a code editor:
 | **Prompt log** | Every prompt: the model requested and the models the API reported, tokens, time, outcome. Export as Markdown, CSV or JSONL; also written to `workspace/.ai/prompt-log.md`. |
 | **Usage** | Tokens by model and by day, and a requested-vs-reported table that shows which Claude model actually answered. |
 | **Tools** | The deterministic answer checker and the local transformer (temperature, top-k, top-p). Offline. |
-| **Settings** | Prompts that run at once, parallel model calls, default model, effort and preset, light model, build context size, and live CPU and memory. |
+| **Settings** | Performance (live CPU and memory, prompts at once, parallel model calls, CPU cores for builds), models (default model, effort and preset, light model, build context size), appearance, and the Claude sign-in. |
 
 **Several prompts at once.** Up to `max_jobs` prompts run at the same time (3 by default), each conversation or project
 separately; two builds of the same folder wait for each other.
@@ -84,6 +102,14 @@ The engineering solver drafts once and re-drafts only when the deterministic che
 Builds are told not to poll in loops or print whole logs, and they compact their context past 160k tokens. Most of a
 long build's tokens are context re-read on every turn, so these rules matter.
 
+**Speed.** The container gets every CPU core, with no Docker limit. Builds are told how many cores and how much memory
+they have, and to run CPU-heavy work in parallel: test suites with `pytest -n auto`, evaluations with one worker per
+core, compiles with `make -j`. Their environment sets `MAKEFLAGS`, `CMAKE_BUILD_PARALLEL_LEVEL` and
+`PYTEST_XDIST_AUTO_NUM_WORKERS` to match. *Settings → Performance → CPU cores for builds* lowers the number (0 = all).
+On a laptop, Windows' power mode caps how fast those cores run: in **Best power efficiency** everything in Docker is
+throttled. `.\Start-AI.cmd -PowerMode BestPerformance` switches the plugged-in mode after asking; `-PowerMode
+Balanced` switches it back. The start script prints a tip when the mode is Best power efficiency.
+
 Model calls run through Claude Code on your Max plan. The `ai` service never loads `.env`, the start script clears
 API variables, and the models' client strips them from every `claude` call, so nothing is billed per token.
 `claude` in the container's terminal has the models' plugin registered:
@@ -100,6 +126,7 @@ claude                                                       # then /ai-techniqu
 | Rebuild from scratch | `.\Start-AI.cmd -Rebuild` |
 | Also run JupyterLab and VS Code | set `MPD_AI_WORKSPACE=1` in `.env`, then start again |
 | More RAM / CPUs for Docker | `.\Start-AI.cmd -MemoryGB 12 -Cpus 14` (edits `%UserProfile%\.wslconfig` after asking, keeps a backup, restarts Docker) |
+| Full CPU speed while plugged in | `.\Start-AI.cmd -PowerMode BestPerformance` (Windows power mode; asks first; `-PowerMode Balanced` to go back) |
 | Offline smoke test | `docker compose --profile ai run --rm ai /opt/mpd/ai/smoke-test.sh` (add `--full` for the models' test suite) |
 | Logs | `docker compose --profile ai logs -f ai` |
 

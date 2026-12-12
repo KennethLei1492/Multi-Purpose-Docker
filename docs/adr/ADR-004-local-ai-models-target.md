@@ -43,8 +43,13 @@ It must start with one click and then take prompts normally. Three constraints s
     `workspace/.ai/`. Builds also append `AI_PROVENANCE.md` to their project and keep their Claude transcript.
   - Projects keep their Claude session and continue it (`claude --resume`) rather than starting over.
   - Presets route quick pipeline stages to the light model to save tokens.
-  - The layout follows Obsidian (vault, notes, properties) and Sublime Text (tabs, minimap, command palette,
-    status bar). There are no external scripts or fonts.
+  - The layout follows Obsidian: ribbon, file tree and search, rounded tabs, notes with properties and callouts, a
+    right sidebar (steps, outline, properties), a floating status bar, command palette, quick switcher and graph view.
+    Every panel scrolls on its own, so a long run can never push the page past the window. There are no external
+    scripts or fonts.
+  - Builds are told the container's core count and memory and to run tests, evaluations and compiles in parallel; the
+    start script can switch Windows' power mode to Best performance (after asking), since a laptop in Best power
+    efficiency throttles everything in Docker.
 
   `claude` in the container has the plugin registered for terminal use.
 - **One click.** `Start-AI.cmd` (or a desktop shortcut from `-CreateShortcut`) runs `tools/start-ai.ps1`, which:

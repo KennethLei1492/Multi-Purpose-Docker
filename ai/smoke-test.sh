@@ -66,9 +66,34 @@ assert c.post("/api/jobs", json={"mode": "check", "prompt": "x"}, headers={"Orig
 assert c.get("/", headers={"Host": "evil.example"}).status_code == 403
 assert (engine.AI_DIR / "prompt-log.jsonl").exists()
 print("  page: jobs, live steps, replay, prompt log and the localhost-only guard ok")
+
+# the page's files, the logo and the thread data the note view shows
+logo = c.get("/favicon.svg")
+assert logo.status_code == 200 and logo.text.lstrip().startswith("<svg") and "Advanced AI Technique Models" in logo.text
+for path in ("/web/app.js", "/web/app.css"):
+    assert c.get(path).status_code == 200, path
+tj = t["jobs"][0]
+assert {"models_reported", "usage", "effort", "started", "finished"} <= set(tj), sorted(tj)
+# settings: the new CPU setting is clamped to the container's cores
+cores = __import__("os").cpu_count() or 1
+assert c.post("/api/settings", json={"build_cpus": 999}).json()["build_cpus"] == cores
+assert c.post("/api/settings", json={"build_cpus": -3}).json()["build_cpus"] == 0
+# builds get every core: parallel make, pytest-xdist and the rule that tells Claude to use them
+env = engine.build_env({"build_cpus": 0})
+assert env["MAKEFLAGS"] == f"-j{cores}" and env["PYTEST_XDIST_AUTO_NUM_WORKERS"] == str(cores)
+assert "ANTHROPIC_API_KEY" not in env
+assert f"{cores} CPU cores" in engine.build_rules({}) and engine.machine({"build_cpus": 1})[0] == 1
+# a conversation with a prompt still running cannot be deleted
+server.store._x("INSERT INTO jobs(id, thread_id, kind, mode, prompt, status, created, options) VALUES(?,?,?,?,?,?,?,?)",
+                ("j_smoke_blocker", j["thread_id"], "model", "chat", "x", "running", time.time(), "{}"))
+assert c.delete(f"/api/threads/{j['thread_id']}").status_code == 409
+server.store.update_job("j_smoke_blocker", status="done")
+assert c.delete(f"/api/threads/{j['thread_id']}").status_code == 200
+print("  page: logo, front-end files, thread jobs, CPU setting, parallel build env and delete guard ok")
 EOF
 )
 rm -rf "${TMP}"
+node --check /opt/mpd/ai/web/app.js
 pass "page server"
 
 claude --version >/dev/null

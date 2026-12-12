@@ -81,6 +81,49 @@ BUILD_RULES = """Work economically; every turn re-reads the whole conversation, 
 - Keep tool output small: print the tail or a grep of logs and test output, never whole files or long listings.
 - Do not re-read files you have already read unless they changed.
 - When the task is done, stop and report; do not start optional extra work."""
+PARALLEL_RULE = """
+- Use the whole machine: this container has {cores} CPU cores and {mem} GB of memory. Run independent CPU-heavy work in
+  parallel instead of one item at a time: test suites with pytest-xdist (`pytest -n auto`; install it in the project's
+  environment if missing), batch evaluations and benchmarks with multiprocessing or concurrent.futures (up to {cores}
+  workers), and compiles with `make -j{cores}`. Keep the parallel workers' total memory under about {budget} GB."""
+
+
+def machine(settings: dict[str, Any]) -> tuple[int, float]:
+    """CPU cores builds may use (the ``build_cpus`` setting, 0 = all) and the container's memory in GB."""
+    total = os.cpu_count() or 1
+    try:
+        want = int(settings.get("build_cpus") or 0)
+    except (TypeError, ValueError):
+        want = 0
+    cores = min(total, want) if want > 0 else total
+    try:
+        import psutil
+
+        mem = psutil.virtual_memory().total
+        raw = Path("/sys/fs/cgroup/memory.max").read_text().strip() if Path("/sys/fs/cgroup/memory.max").exists() else "max"
+        if raw != "max":
+            mem = min(mem, int(raw))
+    except (ImportError, OSError, ValueError):
+        mem = 0
+    return cores, mem / 2**30
+
+
+def build_rules(settings: dict[str, Any]) -> str:
+    cores, mem = machine(settings)
+    if not mem:
+        return BUILD_RULES
+    return BUILD_RULES + PARALLEL_RULE.format(cores=cores, mem=round(mem), budget=max(1, round(mem * 0.75)))
+
+
+def build_env(settings: dict[str, Any]) -> dict[str, str]:
+    """The plan-only environment, plus the usual knobs that make compilers and test runners use every core."""
+    cores, _ = machine(settings)
+    env = plan_env()
+    env.update({
+        "MAKEFLAGS": f"-j{cores}", "CMAKE_BUILD_PARALLEL_LEVEL": str(cores), "PYTEST_XDIST_AUTO_NUM_WORKERS": str(cores),
+        "UV_CONCURRENT_BUILDS": str(cores), "CARGO_BUILD_JOBS": str(cores), "MPD_BUILD_CPUS": str(cores),
+    })
+    return env
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".ai", ".pytest_cache", ".mypy_cache", "build", "dist", ".next"}
 
 Emit = Callable[[str, dict[str, Any]], None]
@@ -402,7 +445,7 @@ def build_args(ctx: JobContext, project_dir: Path) -> list[str]:
         "--output-format", "stream-json", "--verbose",
         "--permission-mode", "acceptEdits",
         "--allowedTools", "Bash,Read,Edit,Write,Glob,Grep,TodoWrite,WebFetch,WebSearch,mcp__plugin_ai-technique-models_engineering-tools",
-        "--append-system-prompt", BUILD_RULES,
+        "--append-system-prompt", build_rules(ctx.settings),
     ]
     window = str(ctx.settings.get("build_autocompact") or "").strip()
     if window and window != "auto":
@@ -429,7 +472,9 @@ def run_build(ctx: JobContext) -> JobOutcome:
     ctx.emit("note", {"text": (f"Continuing Claude session {resume[:8]}… for this project (memory kept)." if resume
                                else "Starting a new Claude session for this project.")
                       + f" Folder: workspace/{project_dir.relative_to(WORKSPACE.resolve()).as_posix()}"})
-    proc = subprocess.Popen(args, cwd=str(project_dir), env=plan_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    cores, mem = machine(ctx.settings)
+    ctx.emit("note", {"text": f"Using {cores} CPU cores and {mem:.1f} GB of memory: tests, evaluations and compiles are run in parallel."})
+    proc = subprocess.Popen(args, cwd=str(project_dir), env=build_env(ctx.settings), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", start_new_session=True)
     ctx.proc = proc
     seen_msgs: set[str] = set()

@@ -9,74 +9,105 @@
 </head>
 <body class="theme-dark">
   <div id="app">
-    <!-- ribbon: Obsidian's left icon strip -->
-    <nav id="ribbon" aria-label="Views">
-      <img class="ribbon-logo" src="/favicon.svg" alt="" width="26" height="26">
-      <button class="rb" data-cmd="new-chat" title="New conversation (Ctrl+N)" aria-label="New conversation">
-        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M12 8v5M9.5 10.5h5"/></svg></button>
-      <button class="rb" data-cmd="new-project" title="Build a project" aria-label="Build a project">
-        <svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M12 12v5M9.5 14.5h5"/></svg></button>
-      <button class="rb" data-cmd="open-log" title="Prompt log" aria-label="Prompt log">
-        <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
-      <button class="rb" data-cmd="open-usage" title="Token usage and model verification" aria-label="Usage">
-        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
-      <button class="rb" data-cmd="open-tools" title="Check an answer · local model" aria-label="Tools">
-        <svg viewBox="0 0 24 24"><path d="M14 6l4 4-8 8H6v-4z"/><path d="M12 8l4 4"/></svg></button>
-      <div class="rb-spacer"></div>
-      <button class="rb" data-cmd="palette" title="Command palette (Ctrl+Shift+P)" aria-label="Command palette">
-        <svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></button>
-      <button class="rb" data-cmd="toggle-theme" title="Light / dark" aria-label="Toggle theme">
-        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
-      <button class="rb" data-cmd="open-settings" title="Settings and performance" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <!-- ribbon: the icon strip at the far left -->
+    <nav id="ribbon" aria-label="Ribbon">
+      <button class="ribbon-logo" data-cmd="home" title="Advanced AI Technique Models: home" aria-label="Home">
+        <img src="/favicon.svg" alt="" width="28" height="28"></button>
+      <div class="ribbon-actions">
+        <button class="clickable-icon" data-cmd="new-chat" data-icon="message-plus" title="New conversation (Ctrl+N)" aria-label="New conversation"></button>
+        <button class="clickable-icon" data-cmd="new-project" data-icon="folder-plus" title="Build a project" aria-label="Build a project"></button>
+        <button class="clickable-icon" data-cmd="open-graph" data-icon="graph" title="Open graph view (Ctrl+G)" aria-label="Graph view"></button>
+        <button class="clickable-icon" data-cmd="switcher" data-icon="search-file" title="Open quick switcher (Ctrl+O)" aria-label="Quick switcher"></button>
+        <button class="clickable-icon" data-cmd="open-log" data-icon="log" title="Prompt log" aria-label="Prompt log"></button>
+        <button class="clickable-icon" data-cmd="open-usage" data-icon="usage" title="Usage and model verification" aria-label="Usage"></button>
+        <button class="clickable-icon" data-cmd="open-tools" data-icon="tools" title="Check an answer · local model" aria-label="Tools"></button>
+        <button class="clickable-icon" data-cmd="palette" data-icon="terminal" title="Open command palette (Ctrl+P)" aria-label="Command palette"></button>
+      </div>
+      <div class="ribbon-bottom">
+        <button class="clickable-icon" data-cmd="toggle-theme" data-icon="moon" title="Light / dark" aria-label="Toggle theme"></button>
+      </div>
     </nav>
 
-    <!-- sidebar: the vault -->
-    <aside id="sidebar" aria-label="Vault">
-      <div class="side-head">
-        <span class="vault-name">AI Workspace</span>
-        <button class="icon-btn" data-cmd="new-chat" title="New conversation" aria-label="New conversation">+</button>
+    <!-- left sidebar: files and search -->
+    <aside id="sidebar" aria-label="Left sidebar">
+      <div class="side-header">
+        <div class="side-tabs" role="tablist">
+          <button class="clickable-icon side-tab" data-side="files" data-icon="files" title="Files" aria-label="Files" role="tab"></button>
+          <button class="clickable-icon side-tab" data-side="search" data-icon="search" title="Search (Ctrl+Shift+F)" aria-label="Search" role="tab"></button>
+        </div>
+        <button class="clickable-icon" data-cmd="toggle-sidebar" data-icon="panel-left" title="Collapse sidebar (Ctrl+B)" aria-label="Collapse sidebar"></button>
       </div>
-      <input id="search" type="search" placeholder="Search conversations and projects" aria-label="Search">
-      <div class="side-scroll">
-        <div class="side-section"><div class="side-title">Running</div><ul id="list-active" class="tree"></ul></div>
-        <div class="side-section"><div class="side-title">Conversations</div><ul id="list-chats" class="tree"></ul></div>
-        <div class="side-section"><div class="side-title">Projects <button class="icon-btn small" data-cmd="new-project" title="New project" aria-label="New project">+</button></div><ul id="list-projects" class="tree"></ul></div>
+      <div id="side-files" class="side-pane">
+        <div class="nav-header">
+          <button class="clickable-icon" data-cmd="new-chat" data-icon="message-plus" title="New conversation" aria-label="New conversation"></button>
+          <button class="clickable-icon" data-cmd="new-project" data-icon="folder-plus" title="New project" aria-label="New project"></button>
+          <button class="clickable-icon" data-cmd="sort" data-icon="sort" title="Change sort order" aria-label="Change sort order"></button>
+          <button class="clickable-icon" data-cmd="collapse-all" data-icon="collapse" title="Collapse all" aria-label="Collapse all"></button>
+        </div>
+        <div id="tree" class="nav-files" role="tree"></div>
+      </div>
+      <div id="side-search" class="side-pane hidden">
+        <div class="search-input-container">
+          <span data-icon="search"></span>
+          <input id="search" type="search" placeholder="Search prompts and titles…" aria-label="Search" spellcheck="false">
+        </div>
+        <div id="search-info" class="search-info"></div>
+        <div id="search-results" class="search-results"></div>
+      </div>
+      <div class="vault-profile">
+        <button class="vault-switcher" data-cmd="switcher" title="Open quick switcher (Ctrl+O)">
+          <span class="vault-name">AI Workspace</span><span data-icon="chevrons-up-down"></span></button>
+        <span class="grow"></span>
+        <button class="clickable-icon" data-cmd="home" data-icon="help" title="Help" aria-label="Help"></button>
+        <button class="clickable-icon" data-cmd="open-settings" data-icon="settings" title="Settings (Ctrl+,)" aria-label="Settings"></button>
       </div>
     </aside>
 
-    <!-- editor: Sublime-style tabs over an Obsidian-style note -->
+    <!-- main area: tabs over the open note -->
     <main id="main">
-      <div id="tabbar" role="tablist"></div>
+      <div id="tabbar">
+        <button class="clickable-icon expand-side" data-cmd="toggle-sidebar" data-icon="panel-left" title="Expand sidebar (Ctrl+B)" aria-label="Expand sidebar"></button>
+        <div id="tabs" role="tablist"></div>
+        <button class="clickable-icon new-tab" data-cmd="new-tab" data-icon="plus" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+        <span class="grow"></span>
+        <button class="clickable-icon" data-cmd="toggle-inspector" data-icon="panel-right" title="Toggle right sidebar (Ctrl+Alt+B)" aria-label="Toggle right sidebar"></button>
+      </div>
       <div id="view"></div>
     </main>
 
-    <!-- right panel: live steps like Claude's progress, plus properties -->
-    <aside id="inspector" aria-label="Steps and properties">
-      <div class="insp-tabs" role="tablist">
-        <button class="insp-tab active" data-insp="steps">Steps</button>
-        <button class="insp-tab" data-insp="props">Properties</button>
+    <!-- right sidebar: live steps, outline, properties -->
+    <aside id="inspector" aria-label="Right sidebar">
+      <div class="side-header">
+        <div class="side-tabs" role="tablist">
+          <button class="clickable-icon insp-tab" data-insp="steps" data-icon="list-checks" title="Steps" aria-label="Steps" role="tab"></button>
+          <button class="clickable-icon insp-tab" data-insp="outline" data-icon="outline" title="Outline" aria-label="Outline" role="tab"></button>
+          <button class="clickable-icon insp-tab" data-insp="props" data-icon="info" title="Properties" aria-label="Properties" role="tab"></button>
+        </div>
       </div>
       <div id="insp-body"></div>
     </aside>
 
+    <!-- status bar: bottom right, like Obsidian -->
     <footer id="statusbar">
-      <span id="sb-plan" class="sb-item"></span>
-      <span id="sb-jobs" class="sb-item"></span>
-      <span class="sb-grow"></span>
-      <span id="sb-tokens" class="sb-item"></span>
-      <span id="sb-cpu" class="sb-item"></span>
-      <span id="sb-mem" class="sb-item"></span>
-      <span id="sb-model" class="sb-item"></span>
+      <button id="sb-plan" class="status-bar-item" data-cmd="refresh-signin"></button>
+      <button id="sb-jobs" class="status-bar-item" data-cmd="open-running"></button>
+      <button id="sb-tokens" class="status-bar-item" data-cmd="open-usage"></button>
+      <button id="sb-cpu" class="status-bar-item" data-cmd="open-settings"></button>
+      <button id="sb-mem" class="status-bar-item" data-cmd="open-settings"></button>
+      <button id="sb-model" class="status-bar-item" data-cmd="open-settings"></button>
     </footer>
   </div>
 
-  <div id="palette" class="hidden" role="dialog" aria-label="Command palette">
-    <div class="pal-box">
-      <input id="pal-input" placeholder="Type a command or a conversation name" aria-label="Command">
-      <ul id="pal-list"></ul>
+  <div id="palette" class="modal-bg hidden" role="dialog" aria-label="Command palette">
+    <div class="prompt">
+      <input id="pal-input" class="prompt-input" placeholder="Select a command…" aria-label="Command" spellcheck="false" autocomplete="off">
+      <ul id="pal-list" class="prompt-results"></ul>
+      <div class="prompt-instructions">
+        <span><b>↑↓</b> to navigate</span><span><b>↵</b> to use</span><span><b>esc</b> to dismiss</span>
+      </div>
     </div>
   </div>
+  <div id="menu" class="menu hidden" role="menu"></div>
   <div id="toast" class="hidden" role="status"></div>
   <script src="/web/app.js"></script>
 </body>

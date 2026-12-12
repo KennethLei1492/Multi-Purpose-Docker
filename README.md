@@ -41,10 +41,13 @@ Build locally instead of pulling: `.\tools\build.ps1 -Target hwsec`, or
 
 Double-click **`Start-AI.cmd`**. It starts Docker Desktop, builds the local `ai` image from your private
 Advanced-AI-Technique-Models clone, signs Claude Code in to your Max plan the first time, and opens the app at
-<http://localhost:7860>. Then prompt as you normally would: jobs run on the server with live steps, several at once,
-and every prompt is logged with the model that answered. `.\Start-AI.cmd -CreateShortcut` puts an **AI Models**
-button on the desktop. Details: [docs/USAGE.md](docs/USAGE.md#2a-advanced-ai-models-one-click-then-prompt). Why it
-is local-only: [ADR-004](docs/adr/ADR-004-local-ai-models-target.md).
+<http://localhost:7860>. The page is laid out like Obsidian: a file tree of conversations and projects, tabs of
+notes with properties and callouts, live steps, an outline and a graph view. Prompt as you normally would: jobs run on
+the server with live steps, several at once, builds use every CPU core, and every prompt is logged with the model that
+answered. `.\Start-AI.cmd -CreateShortcut` puts an **AI Models** button on the desktop, and
+`.\Start-AI.cmd -PowerMode BestPerformance` lets a laptop's CPU run at full speed while plugged in.
+Details: [docs/USAGE.md](docs/USAGE.md#2a-advanced-ai-models-one-click-then-prompt). Why it is local-only:
+[ADR-004](docs/adr/ADR-004-local-ai-models-target.md).
 
 ## Repository map
 

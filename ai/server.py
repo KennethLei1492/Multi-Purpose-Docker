@@ -238,6 +238,32 @@ def plan(refresh: bool = False) -> dict[str, Any]:
     return _plan_cache["value"]
 
 
+def _cpu_model() -> str:
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lower().startswith("model name"):
+                return " ".join(line.split(":", 1)[1].split())
+    except OSError:
+        pass
+    return ""
+
+
+_cpu = {"percent": 0.0}
+
+
+def _sample_cpu() -> None:
+    """One sampler for everyone: psutil measures "since the last call", so callers asking at different times would
+    otherwise reset each other's interval and read 0 % or 100 %."""
+    while True:
+        try:
+            _cpu["percent"] = psutil.cpu_percent(interval=2.0)
+        except Exception:  # noqa: BLE001 - keep sampling
+            time.sleep(2.0)
+
+
+threading.Thread(target=_sample_cpu, name="cpu-sampler", daemon=True).start()
+
+
 def resources() -> dict[str, Any]:
     vm = psutil.virtual_memory()
     claude_rss, claude_n = 0, 0
@@ -260,7 +286,8 @@ def resources() -> dict[str, Any]:
         pass
     disk = psutil.disk_usage(str(B.WORKSPACE)) if B.WORKSPACE.exists() else None
     return {
-        "cpu_percent": psutil.cpu_percent(interval=None),
+        "cpu_model": _cpu_model(),
+        "cpu_percent": _cpu["percent"],
         "cpus": os.cpu_count(),
         "cpu_limit": cpu_limit,
         "load": [round(x, 2) for x in os.getloadavg()] if hasattr(os, "getloadavg") else None,
@@ -338,7 +365,8 @@ def get_thread(tid: str) -> dict[str, Any]:
     for m in msgs:
         m["html"] = render(m["content"]) if m["role"] == "assistant" else ""
     js = store.jobs(thread_id=tid, limit=200)
-    return {"thread": t, "messages": msgs, "jobs": [{k: j[k] for k in ("id", "status", "kind", "mode", "model", "created", "session_id")} for j in js]}
+    return {"thread": t, "messages": msgs, "jobs": [{k: j.get(k) for k in ("id", "status", "kind", "mode", "model", "effort", "created", "started", "finished",
+                                                                     "session_id", "models_reported", "usage")} for j in js]}
 
 
 @app.patch("/api/threads/{tid}")
@@ -350,6 +378,8 @@ async def patch_thread(tid: str, request: Request) -> dict[str, Any]:
 
 @app.delete("/api/threads/{tid}")
 def delete_thread(tid: str) -> dict[str, Any]:
+    if any(j.get("thread_id") == tid for j in store.jobs(status=["queued", "running"], limit=100)):
+        raise HTTPException(409, "This conversation has a prompt running. Stop it first.")
     store.delete_thread(tid)
     return {"ok": True}
 
@@ -576,6 +606,8 @@ async def set_settings(request: Request) -> dict[str, Any]:
     for k, v in body.items():
         if k in ("max_jobs", "call_concurrency", "chat_history_turns"):
             clean[k] = max(1, min(int(v), 16 if k != "chat_history_turns" else 40))
+        elif k == "build_cpus":
+            clean[k] = max(0, min(int(v), os.cpu_count() or 1))
         elif k in ("default_model", "light_model") and isinstance(v, str) and v:
             clean[k] = v.strip()
         elif k == "default_effort" and v in B.EFFORTS:

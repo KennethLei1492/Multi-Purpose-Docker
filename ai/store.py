@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "max_jobs": 3,                 # jobs that run at the same time
-    "call_concurrency": 3,         # parallel model calls inside one job
+    "call_concurrency": 4,         # parallel model calls inside one job
+    "build_cpus": 0,               # CPU cores builds are told to use for tests, evaluations and compiles (0 = all)
     "default_model": os.environ.get("PIPELINE_MODEL", "sonnet"),
     "default_effort": os.environ.get("PIPELINE_EFFORT", "medium"),
     "default_preset": "balanced",  # economy | balanced | thorough

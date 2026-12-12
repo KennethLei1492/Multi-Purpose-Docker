@@ -21,6 +21,7 @@
     .\tools\start-ai.ps1 -Rebuild        # rebuild from scratch, e.g. after pulling model changes
 .EXAMPLE
     .\tools\start-ai.ps1 -MemoryGB 12 -Cpus 14   # give Docker (WSL 2) more RAM and CPUs; asks first, restarts Docker
+    .\tools\start-ai.ps1 -PowerMode BestPerformance   # let the CPU run at full speed while plugged in; asks first
 #>
 [CmdletBinding()]
 param(
@@ -31,7 +32,9 @@ param(
     [switch]$NoBrowser,
     [int]$MemoryGB = 0,
     [int]$Cpus = 0,
-    [int]$SwapGB = -1
+    [int]$SwapGB = -1,
+    [ValidateSet('BestPerformance', 'Balanced', 'BestEfficiency')]
+    [string]$PowerMode = ''
 )
 
 $ErrorActionPreference = 'Continue'
@@ -109,6 +112,60 @@ if ($MemoryGB -gt 0 -or $Cpus -gt 0 -or $SwapGB -ge 0) {
     & wsl.exe --shutdown
     Start-Sleep -Seconds 5
     Write-Info 'Done. Docker starts again below with the new limits.'
+}
+
+# --- 0a. Windows power mode --------------------------------------------------------------------------------
+# On laptops, Windows' power mode (Settings > System > Power & battery) caps how fast the CPU may run, and
+# "Best power efficiency" throttles everything Docker does. -PowerMode sets the mode used while plugged in.
+$PowerModes = [ordered]@{
+    BestEfficiency  = [guid]'961cc777-2547-4f9d-8174-7d86181b8a7a'
+    Balanced        = [guid]'00000000-0000-0000-0000-000000000000'
+    BestPerformance = [guid]'ded574b5-45a0-4f42-8737-46345c09c238'
+}
+$PowerModeNames = @{ BestEfficiency = 'Best power efficiency'; Balanced = 'Balanced'; BestPerformance = 'Best performance'; Custom = 'a custom mode' }
+function Initialize-PowerModeApi {
+    if (-not ('MpdPower.Overlay' -as [type])) {
+        Add-Type -Namespace MpdPower -Name Overlay -MemberDefinition @'
+[DllImport("powrprof.dll")] public static extern uint PowerGetEffectiveOverlayScheme(out Guid scheme);
+[DllImport("powrprof.dll")] public static extern uint PowerSetActiveOverlayScheme(Guid scheme);
+'@
+    }
+}
+function Get-PowerModeName {
+    try {
+        Initialize-PowerModeApi
+        $g = [guid]::Empty
+        if ([MpdPower.Overlay]::PowerGetEffectiveOverlayScheme([ref]$g) -ne 0) { return $null }
+        foreach ($k in $PowerModes.Keys) { if ($PowerModes[$k] -eq $g) { return $k } }
+        return 'Custom'
+    } catch { return $null }
+}
+$currentMode = Get-PowerModeName
+if ($PowerMode) {
+    Write-Step 'Windows power mode (while plugged in)'
+    $onBattery = $false
+    try { $onBattery = ((Get-CimInstance Win32_Battery -ErrorAction Stop | Select-Object -First 1).BatteryStatus -eq 1) } catch { }
+    if ($null -eq $currentMode) { Stop-WithError 'Windows did not report its power mode. Use Settings > System > Power & battery > Power mode.' }
+    if ($onBattery) { Stop-WithError 'Plug in the charger first: this changes the mode Windows uses while plugged in.' }
+    Write-Info "Now: $($PowerModeNames[$currentMode])"
+    if ($currentMode -eq $PowerMode) {
+        Write-Info 'Already set. Nothing changed.'
+    } else {
+        Write-Info "Change to: $($PowerModeNames[$PowerMode]). Builds run faster; the laptop runs warmer and its fan louder."
+        Write-Info 'Change it back any time with -PowerMode Balanced, or in Settings > System > Power & battery.'
+        $answer = Read-Host '    Change the power mode now? [y/N]'
+        if ($answer -match '^[yY]') {
+            $rc = [MpdPower.Overlay]::PowerSetActiveOverlayScheme($PowerModes[$PowerMode])
+            $now = Get-PowerModeName
+            if ($rc -eq 0 -and $now -eq $PowerMode) { Write-Info "Done: $($PowerModeNames[$now])." }
+            else { Write-Host "    ! Windows did not take the change (code $rc). Use Settings > System > Power & battery > Power mode." -ForegroundColor Yellow }
+        } else {
+            Write-Info 'Nothing changed.'
+        }
+    }
+} elseif ($currentMode -eq 'BestEfficiency') {
+    Write-Host "    Tip: Windows' power mode is 'Best power efficiency', which slows the models down." -ForegroundColor Yellow
+    Write-Host '         For full speed while plugged in: .\Start-AI.cmd -PowerMode BestPerformance' -ForegroundColor Yellow
 }
 
 # --- 1. Docker ---------------------------------------------------------------------------------------------
