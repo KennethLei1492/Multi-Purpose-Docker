@@ -552,22 +552,28 @@ def record(job: dict[str, Any], outcome: JobOutcome, usage: dict[str, Any], tran
         proj = WORKSPACE / job["project"]
         if proj.is_dir():
             ch = outcome.meta.get("changes") or {}
+            imported = bool((job.get("options") or {}).get("imported"))
             lines = [
                 f"## {started} · AI build ({outcome.status})",
                 "",
                 f"- **Prompt:** {job['prompt'][:4000]}",
                 f"- **Tool:** Claude Code `build-project` skill (Advanced AI Technique Models plugin), job {job['id']}",
-                f"- **Model requested:** {job.get('model')} · effort {job.get('effort')}",
+                ("- **Model requested:** not recorded (imported from the Claude transcript after the run)" if imported
+                 else f"- **Model requested:** {job.get('model')} · effort {job.get('effort')}"),
                 f"- **Models reported by the API:** " + ", ".join(f"{m} ({usage['by_model'][m]['output']:,} output tokens)" for m in reported),
                 f"- **Claude session:** {outcome.meta.get('session_id')} · {outcome.meta.get('turns') or '?'} turns · {secs} s",
                 f"- **Tokens:** {_fmt_tokens(usage)}",
                 f"- **Transcript:** {transcript or 'not saved'}",
-                f"- **Files created ({len(ch.get('created', []))}):** " + (", ".join(ch.get("created", [])[:40]) or "none"),
-                f"- **Files modified ({len(ch.get('modified', []))}):** " + (", ".join(ch.get("modified", [])[:40]) or "none"),
-                f"- **Files deleted ({len(ch.get('deleted', []))}):** " + (", ".join(ch.get("deleted", [])[:40]) or "none"),
-                "",
-                "",
             ]
+            if imported:
+                lines.append("- **Files changed:** not recorded (this build ran before the tracker; see the transcript)")
+            else:
+                lines += [
+                    f"- **Files created ({len(ch.get('created', []))}):** " + (", ".join(ch.get("created", [])[:40]) or "none"),
+                    f"- **Files modified ({len(ch.get('modified', []))}):** " + (", ".join(ch.get("modified", [])[:40]) or "none"),
+                    f"- **Files deleted ({len(ch.get('deleted', []))}):** " + (", ".join(ch.get("deleted", [])[:40]) or "none"),
+                ]
+            lines += ["", ""]
             prov = proj / "AI_PROVENANCE.md"
             header = "" if prov.exists() else "# AI provenance\n\nEvery AI-assisted build of this project, recorded automatically by the Advanced AI Technique Models page.\n\n"
             with open(prov, "a", encoding="utf-8") as fh:
