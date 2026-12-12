@@ -126,6 +126,7 @@ $PowerModeNames = @{ BestEfficiency = 'Best power efficiency'; Balanced = 'Balan
 function Initialize-PowerModeApi {
     if (-not ('MpdPower.Overlay' -as [type])) {
         Add-Type -Namespace MpdPower -Name Overlay -MemberDefinition @'
+[DllImport("powrprof.dll")] public static extern uint PowerGetActualOverlayScheme(out Guid scheme);
 [DllImport("powrprof.dll")] public static extern uint PowerGetEffectiveOverlayScheme(out Guid scheme);
 [DllImport("powrprof.dll")] public static extern uint PowerSetActiveOverlayScheme(Guid scheme);
 '@
@@ -134,8 +135,11 @@ function Initialize-PowerModeApi {
 function Get-PowerModeName {
     try {
         Initialize-PowerModeApi
+        # the mode in force for the current power source ("effective" can lag behind a change)
         $g = [guid]::Empty
-        if ([MpdPower.Overlay]::PowerGetEffectiveOverlayScheme([ref]$g) -ne 0) { return $null }
+        $rc = 1
+        try { $rc = [MpdPower.Overlay]::PowerGetActualOverlayScheme([ref]$g) } catch { }
+        if ($rc -ne 0 -and [MpdPower.Overlay]::PowerGetEffectiveOverlayScheme([ref]$g) -ne 0) { return $null }
         foreach ($k in $PowerModes.Keys) { if ($PowerModes[$k] -eq $g) { return $k } }
         return 'Custom'
     } catch { return $null }
