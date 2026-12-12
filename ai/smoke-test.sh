@@ -89,7 +89,22 @@ server.store._x("INSERT INTO jobs(id, thread_id, kind, mode, prompt, status, cre
 assert c.delete(f"/api/threads/{j['thread_id']}").status_code == 409
 server.store.update_job("j_smoke_blocker", status="done")
 assert c.delete(f"/api/threads/{j['thread_id']}").status_code == 200
-print("  page: logo, front-end files, thread jobs, CPU setting, parallel build env and delete guard ok")
+# a running build's busy processes are found below its claude process (here: a shell running a busy python)
+import os, signal, subprocess, types
+p = subprocess.Popen(["sh", "-c", "python3 -c 'while True: pass' & sleep 30"], start_new_session=True)
+server.jobs.running["j_smoke_activity"] = types.SimpleNamespace(proc=p, job={"kind": "build", "project": "smoke-activity"})
+try:
+    act = None
+    for _ in range(48):
+        time.sleep(0.25)
+        act = server.job_activity("j_smoke_activity")
+        if act and act["busy_count"]:
+            break
+    assert act and act["busy_count"] >= 1 and act["busy"][0]["cpu"] > 30 and act["busy"][0]["label"].startswith("python3"), act
+finally:
+    server.jobs.running.pop("j_smoke_activity", None)
+    os.killpg(p.pid, signal.SIGKILL)
+print("  page: logo, front-end files, thread jobs, CPU setting, parallel build env, delete guard and build activity ok")
 EOF
 )
 rm -rf "${TMP}"

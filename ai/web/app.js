@@ -178,6 +178,7 @@ function tracker(jid) {
 function applyEvent(t, ev) {
   if (ev.seq <= t.lastSeq) return;
   t.lastSeq = ev.seq;
+  if (ev.ts) t.lastAt = ev.ts;
   const d = ev.data || {};
   const add = step => { t.steps.push(step); if (step.key) t.byId.set(step.key, step); };
   switch (ev.type) {
@@ -249,6 +250,7 @@ async function refreshState() {
     for (const j of S.state.active) track(j.id);
     if (before !== S.state.active.map(a => a.id + a.status).join()) loadJobList(true);
     renderSidebar(); renderStatus(); renderTabs();
+    if (S.state.active.length) scheduleLive();
   } catch (e) { fill($("#sb-plan"), h("span", { class: "sb-dot warn" }), "Server unreachable, retrying…"); }
 }
 async function loadProjects() { try { S.projects = await api("/api/projects"); } catch (_) { S.projects = []; } renderSidebar(); }
@@ -690,12 +692,33 @@ function renderLiveBlocks() {
         h("ul", { class: "live-steps" }, recent.map(s => h("li", {},
           h("span", { class: "mark " + s.state, text: s.state === "run" ? "…" : s.state === "ok" ? "✓" : s.state === "err" ? "✗" : "·" }),
           h("span", { text: s.label + (s.detail ? ` · ${s.detail}` : "") })))),
-        t.lastText ? h("div", { class: "live-text", text: t.lastText }) : null)));
+        t.lastText ? h("div", { class: "live-text", text: t.lastText }) : null,
+        activityView(t, a))));
   }
   // follow the newest output only while the reader is at the bottom
   const note = $("#view")._note;
   if (note?.follow) note.scroller.scrollTop = note.scroller.scrollHeight;
   if (note) updateJump(note);
+}
+
+// What a running build is doing on the machine, so "is it stuck?" answers itself: its busy processes (tests,
+// evaluations, compiles it started), the cores and memory they use, and whether Claude itself is idle.
+function activityView(t, a, compact = false) {
+  const act = a?.activity;
+  if (!act) return null;
+  const idle = t.lastAt ? Date.now() / 1000 - t.lastAt : 0;
+  const waiting = act.claude_cpu != null && act.claude_cpu < 3;
+  const stalled = !act.busy_count && waiting && idle > 600;
+  const head = act.busy_count
+    ? `${act.busy_count} process${act.busy_count === 1 ? "" : "es"} busy · ${act.cores} core${act.cores === 1 ? "" : "s"} · ${fmtBytes(act.rss)}${waiting ? " · Claude is waiting for them" : ""}`
+    : stalled ? `No new step for ${fmtDur(idle)} and nothing is busy: this build may be stalled. If it stays like this, stop it and resume it later.`
+    : `Nothing busy on the machine right now; Claude is ${waiting ? "waiting for the model or a command" : "working"}.`;
+  return h("div", { class: "activity" + (stalled ? " is-warning" : "") + (compact ? " compact" : ""), title: "Processes this build started, sampled every 2 seconds" },
+    h("div", { class: "activity-head" }, icon(stalled ? "clock" : "cpu", "sm"), h("span", { text: head })),
+    act.busy.map(p => h("div", { class: "activity-proc", title: `pid ${p.pid}` },
+      h("span", { class: "proc-label", text: p.label }),
+      h("span", { class: "proc-meta", text: `${Math.round(p.cpu)}% CPU · ${fmtDur(p.secs)} · ${fmtBytes(p.rss)}` }))),
+    act.busy_count > act.busy.length ? h("div", { class: "activity-proc" }, h("span", { class: "proc-meta", text: `and ${act.busy_count - act.busy.length} more` })) : null);
 }
 
 // ---------------------------------------------------------------------------- composer
@@ -798,6 +821,7 @@ function stepsView(t, jid) {
     h("div", { class: "pane-title" }, "Progress", h("span", { class: "grow" }), h("span", { class: "pill " + (t.status === "done" ? "ok" : t.status === "failed" ? "err" : FINISHED.includes(t.status) ? "warn" : "accent"), text: t.status })),
     t.todos.length ? [h("div", { class: "pane-title", text: "Task list" }),
       h("ul", { class: "task-list", style: "font-size:13px" }, t.todos.map(td => h("li", { class: td.status }, h("span", { class: "task-check" }), h("span", { class: "task-text", text: td.content }))))] : null,
+    !t.ended ? activityView(t, S.state?.active.find(x => x.id === jid), true) : null,
     h("div", { class: "pane-title" }, "Steps", h("span", { class: "grow" }), h("span", { text: `${done}/${total} done` })),
     h("ul", { class: "steps" }, t.steps.slice(-400).map(s => h("li", { class: "step " + s.state, style: `--depth:${s.depth || 0}` },
       h("span", { class: "s-ic" }),

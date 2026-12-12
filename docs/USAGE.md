@@ -55,7 +55,10 @@ The page is laid out like the Obsidian note-taking app:
   or resume it.
 - **Tabs and notes**: each conversation or project opens as a note. A note has a title, a **Properties** block (type,
   folder, Claude session, prompts, the models the API reported, tokens), your prompts as callouts, and Claude's
-  answers. Prompts still running show a live **Working** callout with the build's task list and its latest steps.
+  answers. Prompts still running show a live **Working** callout with the build's task list, its latest steps, and
+  what it is running on the machine: its busy processes (tests, evaluations, compiles), with their CPU, run time and
+  memory, and whether Claude is waiting for them. If nothing has happened for 10 minutes and nothing is busy, the
+  callout says the build may be stalled.
   The note follows new output while you are at the bottom; scroll up to read, and **Jump to latest** brings you back.
 - **Right sidebar**: **Steps** (every pipeline stage, every model call with the model that answered and its tokens,
   tool use), **Outline** (each prompt and the headings of each answer) and **Properties** of the selected prompt.

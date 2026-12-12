@@ -249,16 +249,91 @@ def _cpu_model() -> str:
 
 
 _cpu = {"percent": 0.0}
+_procs: dict[str, Any] = {"list": [], "at": 0.0}
+_pcache: dict[int, psutil.Process] = {}
+
+
+def _sample_procs() -> None:
+    """Snapshot every process with its CPU use since the last snapshot (psutil needs the same Process object twice)."""
+    alive: dict[int, psutil.Process] = {}
+    rows = []
+    me = os.getpid()
+    for pid in psutil.pids():
+        if pid == me:
+            continue
+        proc = _pcache.get(pid)
+        try:
+            if proc is None:
+                proc = psutil.Process(pid)
+                proc.cpu_percent(None)  # primes the counter; the next snapshot has a real value
+            cpu = proc.cpu_percent(None)
+            with proc.oneshot():
+                rows.append({"pid": pid, "ppid": proc.ppid(), "cpu": round(cpu, 1), "created": proc.create_time(),
+                             "rss": proc.memory_info().rss, "cmd": proc.cmdline()})
+            try:
+                rows[-1]["sid"] = os.getsid(pid)
+            except OSError:
+                rows[-1]["sid"] = None
+            alive[pid] = proc
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
+    _pcache.clear()
+    _pcache.update(alive)
+    _procs.update(list=rows, at=time.time())
 
 
 def _sample_cpu() -> None:
     """One sampler for everyone: psutil measures "since the last call", so callers asking at different times would
-    otherwise reset each other's interval and read 0 % or 100 %."""
+    otherwise reset each other's interval and read 0 % or 100 %. It also snapshots the processes for job_activity."""
     while True:
         try:
             _cpu["percent"] = psutil.cpu_percent(interval=2.0)
+            _sample_procs()
         except Exception:  # noqa: BLE001 - keep sampling
             time.sleep(2.0)
+
+
+def _label(cmd: list[str]) -> str:
+    """A short name for a command line: the program and its first few arguments, paths cut to their last two parts."""
+    if not cmd:
+        return "?"
+    short = lambda a: "/".join(a.split("/")[-2:]) if "/" in a else a  # noqa: E731
+    return " ".join([os.path.basename(cmd[0])] + [short(c) for c in cmd[1:] if not c.startswith("-")][:3])[:110]
+
+
+def job_activity(jid: str) -> Optional[dict[str, Any]]:
+    """What a running build is doing on the machine: the processes below its claude process (Claude Code gives each
+    command its own session, so they are found through their parents), which of them are busy, and whether Claude
+    itself is idle, that is, waiting for them or for the model."""
+    ctx = jobs.running.get(jid)
+    proc = getattr(ctx, "proc", None) if ctx else None
+    if proc is None or proc.poll() is not None or not _procs["at"]:
+        return None
+    rows = _procs["list"]
+    kids: dict[int, list[dict[str, Any]]] = {}
+    for r in rows:
+        kids.setdefault(r["ppid"], []).append(r)
+    root, tree, seen, stack = proc.pid, [], set(), [proc.pid]
+    while stack:
+        for r in kids.get(stack.pop(), []):
+            if r["pid"] not in seen:
+                seen.add(r["pid"])
+                tree.append(r)
+                stack.append(r["pid"])
+    tree += [r for r in rows if r.get("sid") == root and r["pid"] not in seen and r["pid"] != root]
+    me = next((r for r in rows if r["pid"] == root), None)
+    busy = sorted((r for r in tree if r["cpu"] >= 5), key=lambda r: -r["cpu"])
+    now = time.time()
+    return {
+        "claude_cpu": me["cpu"] if me else None,
+        "processes": len(tree),
+        "cores": round(sum(r["cpu"] for r in tree) / 100, 1),
+        "rss": sum(r["rss"] for r in tree),
+        "busy_count": len(busy),
+        "busy": [{"pid": r["pid"], "cpu": r["cpu"], "secs": round(now - r["created"]), "rss": r["rss"], "label": _label(r["cmd"])}
+                 for r in busy[:5]],
+        "at": _procs["at"],
+    }
 
 
 threading.Thread(target=_sample_cpu, name="cpu-sampler", daemon=True).start()
@@ -313,7 +388,9 @@ def state() -> dict[str, Any]:
     return {
         "plan": plan(),
         "threads": store.threads(),
-        "active": [{k: j[k] for k in ("id", "thread_id", "kind", "mode", "status", "model", "project", "created", "started")} | {"title": E.slug(j["prompt"], 60)} for j in active],
+        "active": [{k: j[k] for k in ("id", "thread_id", "kind", "mode", "status", "model", "project", "created", "started")}
+                   | {"title": E.slug(j["prompt"], 60), "activity": job_activity(j["id"]) if j["kind"] == "build" else None}
+                   for j in active],
         "settings": store.settings(),
         "resources": resources(),
         "usage_today": usage_today,
